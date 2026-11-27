@@ -144,6 +144,8 @@ label.chk input[type=checkbox]{width:22px;height:22px;flex:0 0 22px;margin-right
 #sumBar{position:sticky;top:0;z-index:4;display:none;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bg);border-bottom:1px solid var(--bd);padding:6px 0;font-size:.85rem}
 #sumBar b{font-family:var(--px)}
 #sumBar button{width:auto;padding:0 12px;margin-left:auto;font-size:.8rem}
+#sumBar #sumFS{flex:1 1 100%;margin-left:0;min-height:36px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-color:var(--ac);font-weight:600}
+.fsSug{margin:0 0 10px}.fsSug .frow.on{border:2px solid var(--ac);background:var(--hero);font-weight:600}
 
 /* steps and target cards */
 .vh{display:none!important}
@@ -2344,7 +2346,71 @@ const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', 
 const pnl = $('pnl'), pBody = $('pBody');
 function openP(h) { pBody.innerHTML = h; pnl.classList.add('on'); if (window.fabClose) window.fabClose(true); else $('fabm').classList.remove('on'); }
 let fsGen = null, fsSel = null, fsQ = '';
-function showFS() { if (!fsGen) fsGen = $('game').value === '6' ? 6 : 7; renderFS(); }
+function showFS() { const g = $('game').value === '6' ? 6 : 7; if (fsGen !== g) { fsGen = g; fsSel = null; } renderFS(); } // follows the game being searched
+// v60: the Final Screen entries (indices into FS: [group, item]) for what the form is set to hunt now, best first
+function fsFor() {
+  const kd = $('kind').value, g6 = $('game').value === '6', S = (a, l) => l.includes(a);
+  try {
+    if (g6) {
+      if (kd === 'egg') return [$('acc').value === '1' ? [4, 7] : [4, 8]];
+      if (kd === 'horde') return [[4, 4]];
+      if (kd === 'id') return [[4, 9]];
+      if (kd === 'w6') return ({ rock: [[4, 5]], fish: [[4, 6]], shadow: [[5, 11]], trap: [[5, 11]] })[$('vtype').value] || [];
+      if (kd === 'stat') {
+        const it = curPoke(), grp = curGroup(); if (!it || !grp) return [];
+        const sp = it.s, t = grp.t, v = $('sver').value, xy = v === 'X' || v === 'Y';
+        if (t === 'Pokémon Link') return [[4, 1]];
+        if (/^Transporter/.test(t)) return [[3, 0]];
+        if (t === 'Fossils') return [[4, 2]];
+        if (t === 'Starters') return S(sp, [650, 653, 656, 252, 255, 258]) ? [[4, 3]] : S(sp, [1, 4, 7]) ? [[5, 5]] : [[6, 9]];
+        if (xy) {
+          if (t === 'Berry Tree') return [[5, 9]];
+          if (t === 'Ambush Encounters') return S(sp, [568, 569, 354, 479]) ? [[5, 10]] : [[5, 11]];
+          const m = { 150: [5, 0], 716: [5, 1], 717: [5, 1], 718: [5, 2], 144: [5, 3], 145: [5, 3], 146: [5, 3], 16: [5, 4], 143: [5, 6], 448: [5, 7], 131: [5, 8] }[sp];
+          return m ? [m] : [];
+        }
+        if (sp === 380 || sp === 381) return [it.gift ? [6, 2] : [6, 3]];
+        const m = { 382: [6, 4], 383: [6, 4], 384: [6, 5], 386: [6, 6], 377: [6, 7], 378: [6, 7], 379: [6, 7], 486: [6, 8], 25: [6, 12], 374: [6, 14],
+          351: [6, 13], 319: [6, 13], 323: [6, 13], 360: [6, 13], 175: [6, 13], 352: [6, 16], 100: [6, 17], 101: [6, 17], 442: [6, 15], 265: [6, 10], 261: [6, 11] }[sp];
+        if (m) return [m];
+        if (/Legendary/.test(t)) return [it.dl === 88 ? [6, 1] : [6, 0]]; // delay 88 = soaring, the others come through Hoopa rings
+        return [];
+      }
+      return [];
+    }
+    if (kd === 'wild') return [[0, 3]];
+    if (kd === 'fish7') return [[0, 8], [0, 9]];
+    if (kd === 'spec7') {
+      const sk = $('sptype').value; if (sk === 'crab') return [[0, 7]]; if (sk === 'ub' || sk === 'scan') return [[0, 3]];
+      const sl = typeof slotView === 'function' ? slotView() : null, AMB = { 92: [2, 7], 425: [2, 8], 97: [2, 9], 760: [2, 10], 769: [2, 12], 592: [2, 13], 127: [2, 14] };
+      const hit = (sl || []).slice(1).map(c => AMB[c & 2047]).find(Boolean); return hit ? [hit] : [];
+    }
+    if (kd === 'stat') {
+      const it = curP7(), grp = curG7(); if (!it || !grp) return [];
+      const sp = it.s, t = grp.t, ult = /^u/.test($('s7ver').value);
+      if (t === 'Poke Pelago') return [[0, 5]];
+      if (t === 'In-Game Gift' || t === 'Fossils') return [[0, 0]];
+      if (t === 'Starters') return [ult ? [2, 4] : [1, 2]];
+      if (t === 'Totem') return [[2, 6]];
+      if (t === 'UB (First Encounter)') return [[2, 1]];
+      if (sp === 718) return [it.g ? [0, 6] : [2, 3]];
+      if (S(sp, [785, 786, 787, 788])) return [[0, 1]];
+      if (S(sp, [791, 792])) return [[0, 2]];
+      if (sp === 800) return [[2, 2]];
+      if (it.g && S(sp, [789, 772, 801, 803])) return [[0, 0]];
+      if (S(sp, [793, 794, 795, 796, 797, 798, 799])) return [[2, 1], [0, 3]];
+      if (!ult) return ({ 731: [[1, 0]], 103: [[1, 1]] })[sp] || [];
+      const m = { 736: [2, 5], 92: [2, 7], 425: [2, 8], 760: [2, 10], 97: [2, 9], 132: [2, 11], 592: [2, 13], 769: [2, 12], 127: [2, 14], 101: [2, 15] }[sp];
+      if (m) return [m];
+      if (/Legendary|Ultra Space Wilds/.test(t)) return [[2, 0]];
+      return [];
+    }
+  } catch (e) {}
+  return [];
+}
+const fsName = k => FS[k[0]][1][k[1]][0];
+function openFS(k) { fsGen = k[0] <= 3 ? 7 : 6; fsSel = [k[0], k[1]]; fsQ = ''; renderFS(); }
+window.fsFor = fsFor; window.fsName = fsName; window.openFS = openFS;
 function renderFS() {
   const gr = fsGen === 7 ? [0, 1, 2, 3] : [4, 5, 6];
   let h = '<h2>Final Screen</h2><div class="tabs"><button type="button" data-g="7" class="' + (fsGen === 7 ? 'on' : '') + '">Gen 7</button><button type="button" data-g="6" class="' + (fsGen === 6 ? 'on' : '') + '">Gen 6</button></div>';
@@ -2358,6 +2424,8 @@ function renderFS() {
     const others = grp[1].map((x, i) => [x, i]).filter(x => x[1] !== sel[1]);
     if (others.length) h += '<h3>Also in ' + esc(grp[0]) + '</h3><div class="chips">' + others.map(x => '<button type="button" class="chipb" data-k="' + sel[0] + ',' + x[1] + '">' + esc(x[0][0]) + '</button>').join('') + '</div>';
   } else {
+    const sug = fsFor().filter(k => gr.includes(k[0]));
+    if (sug.length) h += '<div class="fsSug"><div class="fsl">For your current search</div>' + sug.map(k => '<button type="button" class="frow on" data-k="' + k[0] + ',' + k[1] + '">' + esc(fsName(k)) + '</button>').join('') + '</div>';
     h += '<p class="d" style="margin:0 0 8px;font-size:.85rem">Pick what you are hunting to see the screen to wait at.</p><input id="fsQ" type="search" placeholder="Search a Pokémon or event" autocomplete="off" value="' + esc(fsQ) + '"><div id="fsL"></div>';
   }
   openP(h);
@@ -2370,6 +2438,7 @@ function renderFS() {
       q = q.trim().toLowerCase(); fsQ = q;
       L.innerHTML = gr.map(gi => { const rows = FS[gi][1].map((x, i) => [x, i]).filter(x => !q || (x[0][0] + ' ' + x[0][1]).toLowerCase().includes(q)); return rows.length ? '<h3>' + esc(FS[gi][0]) + '</h3>' + rows.map(x => '<button type="button" class="frow" data-k="' + gi + ',' + x[1] + '">' + esc(x[0][0]) + '</button>').join('') : ''; }).join('') || '<p class="d">Nothing matches.</p>';
       L.querySelectorAll('.frow').forEach(bt => bt.onclick = () => { const k = bt.dataset.k.split(','); fsSel = [+k[0], +k[1]]; renderFS(); });
+      pBody.querySelectorAll('.fsSug .frow').forEach(bt => bt.onclick = () => { const k = bt.dataset.k.split(','); fsSel = [+k[0], +k[1]]; renderFS(); });
     };
     draw(fsQ); $('fsQ').oninput = e => draw(e.target.value);
   }
@@ -2639,7 +2708,10 @@ pnl.onclick = e => { if (e.target === pnl) pnl.classList.remove('on'); };
     ['fNat', 'fHp', 'fGen', 'fAb'].forEach(id => { const el = $(id); if (el && el.selectedIndex > 0) f.push(el.selectedOptions[0].textContent); });
     if ([...document.querySelectorAll('#minIVs input[type=number]')].some(x => +x.value > 0)) f.push('IV filter');
     bar.style.display = 'flex';
-    bar.innerHTML = '<span><b>' + n + '</b> result' + (n === 1 ? '' : 's') + (f.length ? ' · ' + f.map(esc).join(' · ') : ' · no filters') + '</span><button type="button" class="sm" id="sumEdit">Edit filters</button>';
+    const fk = window.fsFor ? fsFor() : [];
+    bar.innerHTML = '<span><b>' + n + '</b> result' + (n === 1 ? '' : 's') + (f.length ? ' · ' + f.map(esc).join(' · ') : ' · no filters') + '</span><button type="button" class="sm" id="sumEdit">Edit filters</button>' +
+      '<button type="button" class="sm" id="sumFS">📺 ' + (fk.length ? 'Final screen: ' + esc(fsName(fk[0])) : 'Final screens') + '</button>';
+    $('sumFS').onclick = () => { if (fk.length) openFS(fk[0]); else { fsSel = null; showFS(); } };
     $('sumEdit').onclick = () => { const d = $('fShiny').closest('details'); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
   }
   new MutationObserver(update).observe(out, { childList: true });

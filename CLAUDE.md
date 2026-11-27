@@ -5,7 +5,7 @@ Single-file HTML app (index.html, ~730 KB, vanilla JS, no build step, no externa
 ## Layout of index.html
 Three main script blocks plus small trailing scripts:
 - c0: engines (TinyMT, MT, SFMT), Gen 6/7 generators and searches, UI state, `widen()` async search with progress/cancel, `run()`.
-- c1: floating menu panel (`openP`, `#pnl`), Final Screen, camera scan (Claude `sample` capability in the artifact; Live Text / paste fallback offline).
+- c1: floating menu panel (`openP`, `#pnl`), Final Screen (`FS` table; v60 `fsFor()` maps the current search — game, kind, egg accept/reject, Gen 6 wild type, stationary group + species, Gen 7 ambush spot — to FS [group, item] entries; `openFS(k)` opens one; the sticky results bar `#sumBar` has a `#sumFS` button for it and the FS list starts with a "For your current search" shortcut; `showFS()` follows the game being searched; test `node tools/smoke34.js`), camera scan (Claude `sample` capability in the artifact; Live Text / paste fallback offline).
 - c2: extras (help, settings, recent, targets, compare), summary bar, steps + target cards (`renderCards`, POOLS of sprite keys), layout setting.
 - Trailing scripts: header toggle, haptics (`rng-haptics-v1`), swipe between steps, pop/sheet animations, menu dropdown controller (`#fabm` / `#toolFab`, `window.fabOpen/fabClose`), Check a miss (v49, last script: `DEX6` table + `openMiss`).
 - Check a miss (Gen 6 egg + horde + stationary/gifts since v59; stationary uses `stat6Cfg()`, shared with `runStat`, and also tries Synchronize applying/not applying): recalculates every frame in target ± window with the current settings (hordes also every Synchronize pass/fail and Hidden Ability position, since those come from TinyMT), matches what the user got (nature, gender, ability, IVs or ranges, stats→IVs via `DEX6` base stats with 0 EVs, characteristic from EC%6, shiny) and reports the offset plus delay advice. `DEX6` = species 1-721 names, base stats, abilities, gender from the original tool's personal_ao (tools/build_dex6.py, inputs in reference/). Tests: `node tools/smoke29.js`.
@@ -15,7 +15,7 @@ Storage keys: eggrng-v1, eggrng-profiles-v1, rng-layout-v1, rng-settings-v1, rng
 ## Working rules the owner wants
 - Short, mobile-friendly replies; be honest about what is untested (nothing has been tested on a real iPhone or against a real 3DS).
 - No timer feature, no manual Gen 6 timeline.
-- Before shipping: `node --check` on each extracted script, then the headless Playwright smoke tests `node tools/smoke27.js` … `smoke33.js`, also with `IOS=1`. (The older tools/smoke10-26.py need Python Playwright and old artifact paths; not run since v46.)
+- Before shipping: `node --check` on each extracted script, then the headless Playwright smoke tests `node tools/smoke27.js` … `smoke34.js`, also with `IOS=1`. (The older tools/smoke10-26.py need Python Playwright and old artifact paths; not run since v46.)
 - Gen 6 egg and horde code was reviewed line by line against the C# source (Egg6.cs, Wild6.Generate_Horde, RNGPool.Generate6/GenerateHorde6, delays 16/0 egg and 174 horde) in v49: same draw order and frame/delay mapping. Not run against the original binary.
 - Engine verification: tools/ref7.js is an independent BigInt reference built from the C# source; tools/verify7*.py compare it with the page (Gen 7 wild, UB, scan, ambush, Crabrawler, fishing, leads, shiny lock all matched). Not verified: Minior forme draw.
 
