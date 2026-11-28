@@ -1,4 +1,4 @@
-// "Check a miss" (Gen 6 egg + horde): node tools/smoke29.js [index.html]
+// "Check a miss" (Gen 6 egg + horde; other kinds in smoke39.js): node tools/smoke29.js [index.html]
 // Builds Pokémon at known frames with the page's own generators, enters them, and checks the reported offset.
 const { chromium } = require('playwright'), path = require('path'), url = require('url');
 const URL = url.pathToFileURL(path.resolve(process.argv[2] || 'index.html')).href;
@@ -56,8 +56,8 @@ const set = (p, id, v) => p.evaluate(([id, v]) => { const e = document.getElemen
   out = await fill(te);
   ok(/Frame 798/.test(out) && /−2/.test(out) && /set Delay to 14 \(now 16\)/.test(out), 'egg −2 found via menu button, delay advice 14');
   // wrong kind -> friendly message
-  await set(p, 'game', '7'); await p.evaluate(() => openMiss(-1, 0)); await p.waitForTimeout(200);
-  ok(/works for Gen 6 eggs, hordes and stationary\/gifts/.test(await p.evaluate(() => pBody.innerText)), 'Gen 7 shows explanation');
+  await set(p, 'kind', 'id'); await p.evaluate(() => openMiss(-1, 0)); await p.waitForTimeout(200);
+  ok(/not the ID RNG/.test(await p.evaluate(() => pBody.innerText)), 'ID RNG shows explanation');
   // "Missed?" button on a real horde result card
   await set(p, 'game', '6'); await set(p, 'kind', 'horde'); await set(p, 'seed', '1A2B3C4D'); await set(p, 'from', '500'); await set(p, 'to', '600');
   await p.evaluate(() => run()); await p.waitForTimeout(800);
