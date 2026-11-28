@@ -2479,7 +2479,7 @@ async function showScan() {
   $('scPick').onclick = () => { inp.removeAttribute('capture'); inp.click(); };
   inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; scanBlob = f; scanRead(sm, f); inp.value = ''; };
 }
-const SCAN_PROMPT = 'The image is a photo of a Nintendo 3DS screen (or a screenshot) from a Pokémon Gen 6 or Gen 7 RNG tool or plugin. Read only what is clearly visible. Reply with only one JSON object: {"initSeed": string|null, "frame": number|null, "eggSeed": string|null, "tid": number|null, "sid": number|null, "tsv": number|null, "note": string}. initSeed = the initial seed as hex digits without spaces or 0x (up to 8 characters, uppercase). frame = the current frame number, which may be labelled Frame, Advances, MT Advances or similar. eggSeed = the Gen 7 egg seed as four 8-digit hex words separated by commas, if shown. tid, sid, tsv = Trainer ID, Secret ID, Trainer Shiny Value if shown. Use null for anything not visible or not readable. Do not guess digits. In note, say in one short sentence which labels you read the values from and anything unclear.';
+const SCAN_PROMPT = 'The image is a photo of a Nintendo 3DS screen (or a screenshot) from a Pokémon Gen 6 or Gen 7 RNG tool or plugin. Read only what is clearly visible. Reply with only one JSON object: {"initSeed": string|null, "frame": number|null, "eggSeed": string|null, "tid": number|null, "sid": number|null, "tsv": number|null, "trv": number|null, "note": string}. initSeed = the initial seed as hex digits without spaces or 0x (up to 8 characters, uppercase). frame = the current frame number, which may be labelled Frame, Advances, MT Advances or similar. eggSeed = the Gen 7 egg seed as four 8-digit hex words separated by commas, if shown. tid, sid, tsv, trv = Trainer ID, Secret ID, Trainer Shiny Value (0-4095; may be labelled TSV, Trainer Shiny Value or shown as TSV/TRV) and Trainer Residual Value (0-15) if shown. If TSV is not on screen, use null: the app works it out from TID and SID. Use null for anything not visible or not readable. Do not guess digits. In note, say in one short sentence which labels you read the values from and anything unclear.';
 async function scanRead(sm, f) {
   const box = $('scBox'), url = URL.createObjectURL(f);
   box.innerHTML = '<img alt="Your photo" src="' + url + '"><p id="scS">Reading the photo…</p>';
@@ -2499,17 +2499,50 @@ function scanHex(t) { // the longest 1-8 digit hex word, ignoring labels and 0x
   return w.sort((a, b) => b.length - a.length)[0];
 }
 function scanNum(t) { const m = scanFixOcr(String(t || '').replace(/[,.\s](?=\d{3}\b)/g, '')).match(/\d+/); return m ? m[0] : (String(t || '').trim() ? null : ''); }
+// v63: labels as an iPhone's Live Text may read them (T5V, TSY, TlD, 5ID...), "TSV/TRV: 1234/5", and tables copied as a column of
+// labels followed by a column of values. TSV/TRV are worked out from TID + SID when the screen doesn't show them (scanIds).
+const SCAN_LBL = {
+  initSeed: 'init(?:ial)?\\s*seed|(?<!egg\\s{0,3})seed',
+  frame: 'mt\\s*advances?|advances?|current\\s*frame|frames?',
+  tid: 't\\s*[i1l|]\\s*d|trainer\\s*id|id\\s*no\\.?',
+  sid: '[s5$]\\s*[i1l|]\\s*d|secret\\s*id',
+  tsv: 't\\s*[s5$]\\s*[vyu]|trainer\\s*shiny\\s*value|shiny\\s*value',
+  trv: 't\\s*r\\s*[vyu]|trainer\\s*residu(?:al|e)\\s*value'
+};
+function scanIds(tid, sid) { // TSV and TRV from the 16-bit TID/SID, or from Gen 7's 6-digit ID + 4-digit SID
+  tid = parseInt(tid, 10); sid = parseInt(sid, 10); if (isNaN(tid) || isNaN(sid) || tid < 0 || sid < 0) return null;
+  let t16 = tid, s16 = sid, g7 = false;
+  if (tid > 65535) { if (tid > 999999 || sid > 4294) return null; const full = sid * 1000000 + tid; if (full > 0xffffffff) return null; t16 = full % 65536; s16 = Math.floor(full / 65536); g7 = true; }
+  else if (sid > 65535) return null;
+  const x = (t16 ^ s16) & 0xffff; return { tid: t16, sid: s16, tsv: x >> 4, trv: x & 15, g7 };
+}
 function scanParse(txt) { // pick labelled values out of text copied from a photo
   const t = String(txt || '').replace(/\r/g, ''), r = {}, H = '([0-9A-Fa-fOo]{1,8})', N = '([0-9OoIl][0-9OoIl,. ]*)';
   const get = (re, f) => { const m = t.match(re); return m ? f(m[1]) : null; };
   const eg = t.toUpperCase().match(/\b[0-9A-F]{8}\b[\s,]+\b[0-9A-F]{8}\b[\s,]+\b[0-9A-F]{8}\b[\s,]+\b[0-9A-F]{8}\b/);
   if (eg) r.eggSeed = eg[0].split(/[\s,]+/).join(',');
+  const L = k => '(?<![a-z0-9])(?:' + SCAN_LBL[k] + ')(?![a-z])';
   r.initSeed = get(new RegExp('init(?:ial)?\\s*seed\\s*[:=]?\\s*(?:0x)?' + H + '\\b', 'i'), scanHex);
-  if (r.initSeed == null) for (const m of t.matchAll(new RegExp('seed\\s*[:=]?\\s*(?:0x)?' + H + '\\b', 'gi'))) { if (!/egg\s*$/i.test(t.slice(Math.max(0, m.index - 5), m.index))) { r.initSeed = scanHex(m[1]); break; } }
-  r.frame = get(new RegExp('(?:mt\\s*advances?|advances?|frames?|current\\s*frame)\\s*[:=]?\\s*' + N, 'i'), scanNum);
-  r.tid = get(new RegExp('\\b(?:tid|trainer\\s*id|id\\s*no\\.?)\\s*[:=]?\\s*' + N, 'i'), scanNum);
-  r.sid = get(new RegExp('\\b(?:sid|secret\\s*id)\\s*[:=]?\\s*' + N, 'i'), scanNum);
-  r.tsv = get(new RegExp('\\b(?:tsv)\\s*[:=]?\\s*' + N, 'i'), scanNum);
+  if (r.initSeed == null) for (const m of t.matchAll(new RegExp('seed[ \\t]*[:=]?[ \\t]*(?:0x)?' + H + '\\b', 'gi'))) { if (!/egg\s*$/i.test(t.slice(Math.max(0, m.index - 5), m.index))) { r.initSeed = scanHex(m[1]); break; } }
+  r.frame = get(new RegExp(L('frame') + '[ \\t]*[:=]?[ \\t]*' + N, 'i'), scanNum);
+  // "TSV/TRV: 1234/5" or "TSV (TRV): 1234 (5)"
+  const both = t.match(new RegExp(L('tsv') + '\\s*[/(]\\s*' + L('trv') + '\\s*\\)?\\s*[:=]?\\s*([0-9OoIl]{1,4})\\s*[/(]\\s*([0-9OoIl]{1,2})', 'i'));
+  if (both) { r.tsv = scanNum(both[1]); r.trv = scanNum(both[2]); }
+  for (const k of ['tid', 'sid', 'tsv', 'trv']) if (r[k] == null) r[k] = get(new RegExp(L(k) + '[ \\t]*[:=#]?[ \\t]*' + N, 'i'), scanNum);
+  // a column of labels followed by a column of values, in the same order
+  const lines = t.split('\n').map(x => x.trim()).filter(Boolean), keys = ['initSeed', 'frame', 'tid', 'sid', 'tsv', 'trv'];
+  const lab = ln => keys.find(k => new RegExp('^(?:' + SCAN_LBL[k] + ')\\s*[:=]?$', 'i').test(ln));
+  let q = [];
+  for (const ln of lines) {
+    const k = lab(ln); if (k) { q.push(k); continue; }
+    if (!q.length) continue;
+    const k2 = q[0], val = k2 === 'initSeed' ? (/^(?:0x)?[0-9A-Fa-fOo]{1,8}$/.test(ln) ? scanHex(ln) : null) : (/^[0-9OoIl][0-9OoIl,. ]*$/.test(ln) ? scanNum(ln) : null);
+    if (val == null || val === '') { q = []; continue; }
+    q.shift(); if (r[k2] == null) r[k2] = val;
+  }
+  if (r.tsv != null && +r.tsv > 4095) r.tsv = null;
+  if (r.trv != null && +r.trv > 15) r.trv = null;
+  if (r.tsv == null) { const d = scanIds(r.tid, r.sid); if (d) { r.tsv = String(d.tsv); if (r.trv == null) r.trv = String(d.trv); r.tsvFrom = true; } }
   if (!r.initSeed && !r.eggSeed) { const w = t.toUpperCase().match(/\b[0-9A-F]{8}\b/g); if (w && w.length === 1) r.initSeed = w[0]; }
   return r;
 }
@@ -2533,11 +2566,12 @@ function showScanOffline(photo) {
   const ta = $('scTxt'), st = $('scTxtS');
   ta.oninput = () => {
     const r = scanParse(ta.value), keep = id => $(id) ? $(id).value : '';
-    const cur = { initSeed: keep('scSeed'), frame: keep('scFrame'), tid: keep('scTid'), sid: keep('scSid'), tsv: keep('scTsv'), eggSeed: keep('scEgg') };
-    const found = Object.keys(r).filter(k => r[k] != null && r[k] !== '');
-    found.forEach(k => cur[k] = r[k]);
+    const cur = { initSeed: keep('scSeed'), frame: keep('scFrame'), tid: keep('scTid'), sid: keep('scSid'), tsv: keep('scTsv'), trv: keep('scTrv'), eggSeed: keep('scEgg') };
+    const NM = { initSeed: 'seed', eggSeed: 'egg seed', frame: 'frame', tid: 'TID', sid: 'SID', tsv: r.tsvFrom ? 'TSV (from TID and SID)' : 'TSV', trv: r.tsvFrom ? 'TRV (from TID and SID)' : 'TRV' };
+    const found = Object.keys(NM).filter(k => r[k] != null && r[k] !== '');
+    found.forEach(k => cur[k] = r[k]); if (r.tsvFrom) cur.tsvFrom = true;
     showScanResult(cur, null);
-    st.textContent = ta.value.trim() ? (found.length ? 'Found: ' + found.map(k => ({ initSeed: 'seed', eggSeed: 'egg seed', frame: 'frame', tid: 'TID', sid: 'SID', tsv: 'TSV' })[k]).join(', ') + '. Check them below.' : 'No labelled values found. Type them in below.') : '';
+    st.textContent = ta.value.trim() ? (found.length ? 'Found: ' + found.map(k => NM[k]).join(', ') + '. Check them below.' : 'No labelled values found. Type them in below.') : '';
   };
 }
 function showScanResult(r, url) {
@@ -2545,28 +2579,41 @@ function showScanResult(r, url) {
   const box = $('scBox'), off = !url;
   box.innerHTML = (off ? '' : '<img alt="Your photo" src="' + url + '">') + '<p class="d" style="font-size:.85rem;margin:0 0 6px">Check these against your screen. Misread digits are the usual problem, so fix any that are wrong before applying.</p>' +
     '<label for="scSeed">Initial seed (hex)</label><input id="scSeed" autocapitalize="characters" autocomplete="off" spellcheck="false" value="' + esc(v(r.initSeed).toUpperCase()) + '">' +
-    '<div class="row"><div><label for="scFrame">Frame / MT Advances</label><input id="scFrame" inputmode="numeric" autocomplete="off" value="' + esc(v(r.frame)) + '"></div>' +
-    '<div><label for="scTsv">TSV</label><input id="scTsv" inputmode="numeric" autocomplete="off" value="' + esc(v(r.tsv)) + '"></div></div>' +
+    '<label for="scFrame">Frame / MT Advances</label><input id="scFrame" inputmode="numeric" autocomplete="off" value="' + esc(v(r.frame)) + '">' +
     '<div class="row"><div><label for="scTid">TID</label><input id="scTid" inputmode="numeric" autocomplete="off" value="' + esc(v(r.tid)) + '"></div>' +
     '<div><label for="scSid">SID</label><input id="scSid" inputmode="numeric" autocomplete="off" value="' + esc(v(r.sid)) + '"></div></div>' +
+    '<div class="row"><div><label for="scTsv">TSV</label><input id="scTsv" inputmode="numeric" autocomplete="off" value="' + esc(v(r.tsv)) + '"></div>' +
+    '<div><label for="scTrv">TRV</label><input id="scTrv" inputmode="numeric" autocomplete="off" value="' + esc(v(r.trv)) + '"></div></div><small class="hint" id="scTsvH"></small>' +
     (v(r.eggSeed) ? '<label for="scEgg">Egg seed (four hex words)</label><input id="scEgg" autocomplete="off" spellcheck="false" value="' + esc(v(r.eggSeed).toUpperCase()) + '">' : '') +
     (r.note ? '<p class="d" style="font-size:.8rem">' + esc(r.note) + '</p>' : '') +
     '<div class="row2" style="margin-top:8px"><button id="scApply" class="go" type="button">Apply to the form</button><button id="scAgain" type="button">' + (off ? 'Clear' : 'Retake') + '</button></div><p id="scS" class="d" style="font-size:.85rem"></p>';
   $('scAgain').onclick = showScan;
+  // TSV/TRV worked out from TID + SID when the screen doesn't show them (and kept in step while TID/SID are edited)
+  let tsvAuto = !!r.tsvFrom || (v(r.tsv) === '' && !!scanIds(v(r.tid), v(r.sid)));
+  const idSync = () => { const d = scanIds(scanNum($('scTid').value), scanNum($('scSid').value));
+    if (tsvAuto || $('scTsv').value.trim() === '') { if (d) { $('scTsv').value = d.tsv; $('scTrv').value = d.trv; tsvAuto = true; } else if (tsvAuto) { $('scTsv').value = ''; $('scTrv').value = ''; } }
+    $('scTsvH').textContent = tsvAuto && d ? 'TSV and TRV worked out from TID and SID' + (d.g7 ? ' (Gen 7 6-digit ID + SID, as 16-bit TID ' + d.tid + ' / SID ' + d.sid + ')' : '') + '.' : ''; };
+  ['scTid', 'scSid'].forEach(id => $(id).addEventListener('input', idSync)); $('scTsv').addEventListener('input', () => { tsvAuto = false; $('scTsvH').textContent = ''; });
+  idSync();
   if (off) { // Live Text drops whole lines like "Seed: 1A2B3C4D" into a field; keep only the value
     const fix = (id, f) => { const e = $(id); if (e) e.addEventListener('change', () => { const x = f(e.value); if (x != null) e.value = x; }); };
-    fix('scSeed', scanHex); ['scFrame', 'scTid', 'scSid', 'scTsv'].forEach(id => fix(id, scanNum));
+    fix('scSeed', scanHex); ['scFrame', 'scTid', 'scSid', 'scTsv', 'scTrv'].forEach(id => fix(id, scanNum));
   }
   $('scApply').onclick = () => {
-    if (!url) { const a = scanHex($('scSeed').value); if (a != null) $('scSeed').value = a; ['scFrame', 'scTid', 'scSid', 'scTsv'].forEach(id => { const n = scanNum($(id).value); if (n != null) $(id).value = n; }); }
+    if (!url) { const a = scanHex($('scSeed').value); if (a != null) $('scSeed').value = a; ['scFrame', 'scTid', 'scSid', 'scTsv', 'scTrv'].forEach(id => { const n = scanNum($(id).value); if (n != null) $(id).value = n; }); }
     const sd = $('scSeed').value.trim().toUpperCase(), fr = $('scFrame').value.trim(), eg = $('scEgg') ? $('scEgg').value.trim() : '';
     const done = [];
     if (/^[0-9A-F]{1,8}$/.test(sd)) { if ($('kind').value === 'egg' && $('game').value === '7') { if (eg && parseSeed(eg)) { $('seed').value = eg; done.push('egg seed'); } } else { $('seed').value = sd; done.push('seed'); } }
     else if (sd) { $('scS').textContent = 'The seed must be 1 to 8 hex digits (0-9, A-F).'; return; }
     if (eg && !done.includes('egg seed') && parseSeed(eg) && $('kind').value === 'egg' && $('game').value === '7') { $('seed').value = eg; done.push('egg seed'); }
     if (/^\d+$/.test(fr)) { const n = +fr; $('from').value = n; if (+$('to').value < n) $('to').value = n + 10000; done.push('first frame'); }
-    [['scTid', 'tid'], ['scSid', 'sid'], ['scTsv', 'tsv']].forEach(a => { const t = $(a[0]).value.trim(); if (/^\d+$/.test(t)) { $(a[1]).value = t; done.push(a[1].toUpperCase()); } });
-    if ($('tid').value !== '' && $('sid').value !== '') tidsid();
+    const ids = scanIds($('scTid').value.trim(), $('scSid').value.trim()), tv = $('scTsv').value.trim(), rv = $('scTrv').value.trim();
+    if (/^\d+$/.test(tv) && +tv > 4095) { $('scS').textContent = 'TSV is 0 to 4095.'; return; }
+    if (/^\d+$/.test(rv) && +rv > 15) { $('scS').textContent = 'TRV is 0 to 15.'; return; }
+    if (ids) { $('tid').value = ids.tid; $('sid').value = ids.sid; done.push('TID', 'SID'); }
+    else [['scTid', 'tid'], ['scSid', 'sid']].forEach(a => { const t = $(a[0]).value.trim(); if (/^\d+$/.test(t) && +t <= 65535) { $(a[1]).value = t; done.push(a[1].toUpperCase()); } });
+    if (/^\d+$/.test(tv)) { $('tsv').value = +tv; done.push('TSV'); } else if (ids) { $('tsv').value = ids.tsv; done.push('TSV'); }
+    if (/^\d+$/.test(rv)) { $('trv').value = +rv; done.push('TRV'); } else if (ids && !/^\d+$/.test(tv)) { $('trv').value = ids.trv; done.push('TRV'); }
     document.dispatchEvent(new Event('change'));
     if (!done.length) { $('scS').textContent = 'Nothing to apply yet. Fill in at least the seed or the frame.'; return; }
     pnl.classList.remove('on'); syncUi(); window.scrollTo({ top: 0, behavior: 'smooth' });
