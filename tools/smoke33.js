@@ -16,7 +16,7 @@ const set = (p, id, v) => p.evaluate(([id, v]) => { const e = document.getElemen
         for (const pi of [...sp.options].map(o => o.value)) { sp.value = pi; sp.dispatchEvent(new Event('change', { bubbles: true })); const it = curPoke(); if (it && it.s === 381 && it.gift) return [v, it.c, it.ver]; } } } return null; });
   ok(picked, 'picked ' + JSON.stringify(picked));
   const truth = (frame, o2) => p.evaluate(([frame, o2]) => { const cf = stat6Cfg(), o = Object.assign({}, cf.o, o2 || {}); const m = new MT(); m.seed(cf.seed); const buf = []; for (let i = 0; i < frame + cf.delay + 300; i++) buf.push(m.next());
-    const e = genStat6(buf, frame + cf.delay + 1, o); return { nature: e.nature, iv: e.iv, delay: cf.delay }; }, [frame, o2]);
+    const e = genStat6(buf, frame + cf.delay + 1, o); return { nature: e.nature, iv: e.iv, delay: cf.delay, shiny: e.shiny }; }, [frame, o2]);
   const B = [80, 90, 80, 130, 110, 110], NMI = [1, 2, 5, 3, 4]; // Latios base stats, page order HP Atk Def SpA SpD Spe
   const stats = (t, lv) => { const up = NMI[Math.floor(t.nature / 5)], dn = NMI[t.nature % 5]; return B.map((bs, i) => i === 0 ? Math.floor((2 * bs + t.iv[i]) * lv / 100) + lv + 10 : Math.floor((Math.floor((2 * bs + t.iv[i]) * lv / 100) + 5) * (up === dn ? 10 : i === up ? 11 : i === dn ? 9 : 10) / 10)); };
   await set(p, 'from', '995'); await set(p, 'to', '1005'); await set(p, 'ext', false);
@@ -38,7 +38,21 @@ const set = (p, id, v) => p.evaluate(([id, v]) => { const e = document.getElemen
   await set(p, 'mxN', String(t2.nature)); await p.evaluate(iv => document.querySelectorAll('#mxI input').forEach((x, i) => x.value = iv[i]), t2.iv);
   await p.evaluate(() => mxGo.click()); await p.waitForTimeout(400); out = await p.evaluate(() => mxOut.innerText);
   ok(/Frame 1012/.test(out) && /Synchronize didn’t apply/.test(out), 'Sync set but not applied: found with that note');
-  await set(p, 'ssync', '255'); await p.tap('#pClose'); await p.waitForTimeout(500);
+  await set(p, 'ssync', '255');
+  // Shiny? buttons: Don't know by default; Yes rules out a non-shiny one, No finds it
+  await set(p, 'tsv', '100'); const t3 = await truth(1007);
+  await p.evaluate(() => openMiss(1000, 0)); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => mxSh.value === '-1' && document.querySelector('.seg3 button.on').dataset.v === '-1'), 'Shiny? starts at Don’t know');
+  await set(p, 'mxN', String(t3.nature)); await p.evaluate(iv => document.querySelectorAll('#mxI input').forEach((x, i) => x.value = iv[i]), t3.iv);
+  const shTap = async v => { await p.evaluate(v => document.querySelector('.seg3 button[data-v="' + v + '"]').scrollIntoView({ block: 'center' }), v); await p.tap('.seg3 button[data-v="' + v + '"]'); await p.waitForTimeout(100);
+    await p.evaluate(() => mxGo.click()); await p.waitForTimeout(400); return p.evaluate(() => [mxSh.value, document.querySelector('.seg3 button.on').dataset.v, document.querySelector('.seg3 button.on').getAttribute('aria-pressed'), mxOut.innerText]); };
+  let sy = await shTap(t3.shiny ? 0 : 1);
+  ok(sy[0] === sy[1] && sy[2] === 'true' && /No frame within/.test(sy[3]), 'tapping ' + (t3.shiny ? 'No' : '★ Yes') + ' selects it and rules this one out');
+  sy = await shTap(t3.shiny ? 1 : 0);
+  ok(sy[0] === sy[1] && /Frame 1007/.test(sy[3]), 'tapping ' + (t3.shiny ? '★ Yes' : 'No') + ' finds frame 1007');
+  await set(p, 'tsv', ''); await p.evaluate(() => openMiss(1000, 0)); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => /Enter your TSV in Setup/.test(pBody.innerText)), 'no TSV: hint shown');
+  await p.tap('#pClose'); await p.waitForTimeout(500);
   // Target star on a result card shows its state (tap lands on the haptic switch on iPhone)
   await p.evaluate(() => run()); await p.waitForTimeout(800);
   await p.evaluate(() => document.querySelector('#out .card .ct').scrollIntoView({ block: 'center' })); await p.waitForTimeout(200);
