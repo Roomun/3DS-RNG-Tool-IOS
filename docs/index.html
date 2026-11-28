@@ -145,11 +145,21 @@ label.chk input[type=checkbox]{width:22px;height:22px;flex:0 0 22px;margin-right
 #profBox[open]{padding-bottom:12px}
 #sumBar{position:sticky;top:0;z-index:4;display:none;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bg);border-bottom:1px solid var(--bd);padding:6px 0;font-size:.85rem}
 #sumBar b{font-family:var(--px)}
-#sumBar button{width:auto;padding:0 12px;margin-left:auto;font-size:.8rem}
+#sumBar .fchips{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px}
+.fchip{display:inline-block;border:1.5px solid var(--ac);border-radius:999px;padding:1px 9px;font-size:.75rem;font-weight:600;background:var(--hero);color:var(--fg)}
+#sumBar button{width:auto;padding:0 12px;margin-left:auto;font-size:.8rem}#sumBar #sumView+#sumEdit{margin-left:0}
 #sumBar #sumCC{flex:0 0 auto;margin-left:0;min-height:36px;font-weight:600}
 #sumBar #sumFS{flex:1 1 0;min-width:55%;margin-left:0;min-height:36px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-color:var(--ac);font-weight:600}
 .ccr{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--bd);border-radius:6px;background:var(--card);padding:8px 10px;margin:6px 0}
 .ccr small{display:block;color:var(--mut);font-size:.75rem}.ccr .ccp{text-align:right;white-space:nowrap}.ccr .ccp b{font:700 1.05rem var(--px)}.ccr.off{opacity:.6}
+.hrow{border-top:1px solid var(--bd);padding:6px 0 2px;margin-top:6px}.hrow.shiny{background:linear-gradient(90deg,rgba(245,179,0,.16),transparent 70%)}
+.hrow .hrh{display:flex;align-items:center;gap:8px}.hrow .hrh b{flex:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--ac);color:var(--acfg);font:800 .85rem system-ui,-apple-system,sans-serif}.hrow .hrh span{flex:1}
+.hrow .stats{margin:4px 0}.hrow .meta{font-size:.72rem}.ccb{width:auto;min-height:32px;padding:0 10px;margin-left:auto}
+/* v66 compact list: title, frame, nature line and IVs only; tap a card to open it */
+#out.compact .card{padding:6px 10px;margin:5px 0}#out.compact .card>.stats~.meta,#out.compact .btns,#out.compact .ctl,#out.compact img,#out.compact .hrow .meta{display:none}
+#out.compact .card.open>.stats~.meta,#out.compact .card.open .btns,#out.compact .card.open .ctl,#out.compact .card.open img,#out.compact .card.open .hrow .meta{display:revert}
+#out.compact .stats{margin:3px 0;gap:3px}#out.compact .stats div{padding:0;font-size:.85rem;display:flex;justify-content:center;align-items:baseline;gap:3px}#out.compact .stats small{display:inline;font-size:.55rem}
+#out.compact .hrow{margin-top:3px;padding-top:3px}#out.compact .card:not(.open){cursor:pointer}
 .fsSug{margin:0 0 10px}.fsSug .frow.on{border:2px solid var(--ac);background:var(--hero);font-weight:600}
 
 /* steps and target cards */
@@ -1692,7 +1702,8 @@ async function runStat(msg) {
       (spr ? '<img class="spr" alt=""' + dim + ' src="data:image/png;base64,' + spr + '">' : '') + '</div>' +
       '<div class="stats">' + e.iv.map((v, i) => '<div class="' + ivc(v) + '"><small>' + STATS[i] + '</small>' + v + '</div>').join('') + '</div>' +
       '<div class="meta">EC ' + hex8(e.ec) + ' · PID ' + hex8(e.pid) + ' · PSV ' + String(e.psv).padStart(4, '0') + '</div>' +
-      '<div class="btns"><button class="sm mxb" type="button" data-f="' + e.frame + '">Missed? Check what you got</button></div></div>';
+      '<div class="btns"><button class="sm mxb" type="button" data-f="' + e.frame + '">Missed? Check what you got</button>' +
+      (!it.bank && it.lv ? '<button class="sm ccb" type="button" data-sp="' + it.s + '" data-lv="' + it.lv + '" data-iv="' + e.iv[0] + '" data-g="' + ($('sver').value === 'X' || $('sver').value === 'Y' ? 'xy' : 'oras') + '">🎯 Catch rate</button>' : '') + '</div></div>';
   }).join('');
   if (res.length) { document.querySelectorAll('details.sec').forEach(d => { d.open = false; }); $('out').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 }
@@ -1905,7 +1916,8 @@ async function runStat7(msg) {
       '<div>' + gs(e.gender) + ' · ' + NAT[e.nature] + (e.sync && !o.always && o.syncNat < 25 ? ' (Sync)' : '') + ' · Ability ' + ABN[e.ability] + ' · HP ' + HPT[e.hp] + '</div></div>' +
       (base ? '<img class="spr" alt="" style="width:' + dm[0] * 2 + 'px;height:' + dm[1] * 2 + 'px" src="data:image/png;base64,' + base + '">' : '') + '</div>' +
       '<div class="stats">' + e.iv.map((v, i) => '<div class="' + ivc(v) + '"><small>' + STATS[i] + '</small>' + v + '</div>').join('') + '</div>' +
-      '<div class="meta">EC ' + hex8(e.ec) + ' · PID ' + hex8(e.pid) + ' · PSV ' + String(e.psv).padStart(4, '0') + '</div></div>';
+      '<div class="meta">EC ' + hex8(e.ec) + ' · PID ' + hex8(e.pid) + ' · PSV ' + String(e.psv).padStart(4, '0') + '</div>' +
+      (sp && sp <= 807 && (e.level || it.lv) ? '<div class="btns"><button class="sm ccb" type="button" data-sp="' + sp + '" data-lv="' + (e.level || it.lv) + '" data-iv="' + e.iv[0] + '" data-g="' + (/^u/.test($('s7ver').value) ? 'usum' : 'sm') + '">🎯 Catch rate</button></div>' : '') + '</div>';
   }).join('');
   if (res.length) { document.querySelectorAll('details.sec').forEach(d => { d.open = false; }); $('out').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 }
@@ -2116,14 +2128,21 @@ async function runHorde6(msg) {
   if (tsv < 0) parts.push('Enter your TSV to see which ones are shiny.');
   parts.push(res.length ? 'Showing ' + res.length + ' result' + (res.length === 1 ? '' : 's') + (res.length >= 150 ? ' (first 150)' : '') + '.' : 'No frames match.');
   msg(parts.join(' ')); furtherBtn();
-  $('out').innerHTML = res.map(e => {
-    const star = e.shiny ? '<span class="star">' + (e.square ? '◆ Square shiny' : '★ Shiny') + '</span>' : '';
-    return '<div class="card' + (e.shiny ? ' shiny' : '') + '"><div class="top"><span class="name">' + (e.species ? esc(spName(e.species)) + ' · Lv ' + e.level + ' · ' : 'Horde · ') + 'position ' + e.slot + (o.ha === e.slot ? ' (HA)' : '') + '</span>' + star + '</div>' +
-      '<div class="meta" style="margin-top:4px">Frame ' + e.frame + ' <span class="tm">(' + fmtT(e.t60) + ')</span></div>' +
-      '<div>' + gs(e.gender) + ' · ' + NAT[e.nature] + (e.sync && o.syncNat < 25 ? ' (Sync)' : '') + ' · Ability ' + ABN[e.ability] + ' · HP ' + HPT[e.hp] + '</div>' +
-      '<div class="stats">' + e.iv.map((v, i) => '<div class="' + ivc(v) + '"><small>' + STATS[i] + '</small>' + v + '</div>').join('') + '</div>' +
-      '<div class="meta">EC ' + hex8(e.ec) + ' · PID ' + hex8(e.pid) + ' · PSV ' + String(e.psv).padStart(4, '0') + '</div>' +
-      '<div class="btns"><button class="sm mxb" type="button" data-f="' + e.frame + '" data-p="' + e.slot + '">Missed? Check what you got</button></div></div>';
+  // v66: one card per frame, a row per matching position (was one tall card per position)
+  const groups = [];
+  res.forEach(e => { const g = groups[groups.length - 1]; if (g && g.frame === e.frame) g.rows.push(e); else groups.push({ frame: e.frame, t60: e.t60, rows: [e] }); });
+  const mixed = o.species && new Set(o.species).size > 1, hg = $('hver').value === 'x' || $('hver').value === 'y' ? 'xy' : 'oras';
+  $('out').innerHTML = groups.map(g => {
+    const r0 = g.rows[0], sh = g.rows.find(e => e.shiny);
+    const star = sh ? '<span class="star">' + (sh.square ? '◆ Square shiny' : '★ Shiny') + '</span>' : '';
+    const head = r0.species ? esc(spName(o.species[0])) + ' horde · Lv ' + r0.level : 'Horde';
+    return '<div class="card hcard' + (sh ? ' shiny' : '') + '"><div class="top"><span class="name">' + head + '</span>' + star + '</div>' +
+      '<div class="meta" style="margin-top:4px">Frame ' + g.frame + ' <span class="tm">(' + fmtT(g.t60) + ')</span>' + (g.rows.length < 5 ? ' · ' + g.rows.length + ' of 5 match' : '') + '</div>' +
+      g.rows.map(e => '<div class="hrow' + (e.shiny ? ' shiny' : '') + '"><div class="hrh"><b title="Position ' + e.slot + '" aria-label="Position ' + e.slot + '">' + e.slot + '</b><span>' + (mixed && e.species ? esc(spName(e.species)) + ' · ' : '') + gs(e.gender) + ' · ' + NAT[e.nature] + (e.sync && o.syncNat < 25 ? ' (Sync)' : '') + ' · Ab ' + ABN[e.ability] + (o.ha === e.slot ? ' (HA)' : '') + ' · HP ' + HPT[e.hp] + (e.shiny ? ' <span class="star">' + (e.square ? '◆' : '★') + '</span>' : '') + '</span>' +
+        (e.species ? '<button class="sm ccb" type="button" aria-label="Catch rate for position ' + e.slot + '" data-sp="' + e.species + '" data-lv="' + e.level + '" data-iv="' + e.iv[0] + '" data-g="' + hg + '">🎯</button>' : '') + '</div>' +
+        '<div class="stats">' + e.iv.map((v, i) => '<div class="' + ivc(v) + '"><small>' + STATS[i] + '</small>' + v + '</div>').join('') + '</div>' +
+        '<div class="meta">EC ' + hex8(e.ec) + ' · PID ' + hex8(e.pid) + ' · PSV ' + String(e.psv).padStart(4, '0') + '</div></div>').join('') +
+      '<div class="btns"><button class="sm mxb" type="button" data-f="' + g.frame + '" data-p="' + (g.rows.length === 1 ? r0.slot : 0) + '">Missed? Check what you got</button></div></div>';
   }).join('');
   if (res.length) { document.querySelectorAll('details.sec').forEach(d => { d.open = false; }); $('out').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 }
@@ -2785,17 +2804,28 @@ pnl.onclick = e => { if (e.target === pnl) pnl.classList.remove('on'); };
     const f = [];
     if ($('fShiny').checked) f.push('Shiny');
     ['fNat', 'fHp', 'fGen', 'fAb'].forEach(id => { const el = $(id); if (el && el.selectedIndex > 0) f.push(el.selectedOptions[0].textContent); });
-    if ([...document.querySelectorAll('#minIVs input[type=number]')].some(x => +x.value > 0)) f.push('IV filter');
+    // v66: IV filters spelled out: "HP 31+" for minimums, "Atk = 31/0" for the Only 31 / Only 0 ticks
+    const SN6 = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'], mins = [...document.querySelectorAll('#minIVs input[type=number]')].map(x => +x.value || 0), ex = {};
+    document.querySelectorAll('#minIVs input[data-q]').forEach(x => { if (x.checked) ex[+x.dataset.i] = x.dataset.q; });
+    SN6.forEach((n, i) => { if (ex[i] !== undefined) f.push(n + ' = ' + ex[i]); else if (mins[i] > 0) f.push(n + ' ' + mins[i] + '+'); });
     bar.style.display = 'flex';
     const fk = window.fsFor ? fsFor() : [];
-    bar.innerHTML = '<span><b>' + n + '</b> result' + (n === 1 ? '' : 's') + (f.length ? ' · ' + f.map(esc).join(' · ') : ' · no filters') + '</span><button type="button" class="sm" id="sumEdit">Edit filters</button>' +
+    const cpt = out.classList.contains('compact');
+    bar.innerHTML = '<span class="sumN"><b>' + n + '</b> result' + (n === 1 ? '' : 's') + (f.length ? '' : ' · no filters') + '</span><button type="button" class="sm" id="sumView" aria-pressed="' + cpt + '">' + (cpt ? '▦ Cards' : '☰ Compact') + '</button><button type="button" class="sm" id="sumEdit">Edit filters</button>' +
+      (f.length ? '<div class="fchips">' + f.map(x => '<span class="fchip">' + esc(x) + '</span>').join('') + '</div>' : '') +
       '<button type="button" class="sm" id="sumFS">📺 ' + (fk.length ? 'Final screen: ' + esc(fsName(fk[0])) : 'Final screens') + '</button>' +
       (!['egg', 'id'].includes($('kind').value) && window.openCatch ? '<button type="button" class="sm" id="sumCC">🎯 Catch rate</button>' : '');
     $('sumFS').onclick = () => { if (fk.length) openFS(fk[0]); else { fsSel = null; showFS(); } };
     if ($('sumCC')) $('sumCC').onclick = () => openCatch();
+    $('sumView').onclick = () => { const on = !out.classList.contains('compact'); out.classList.toggle('compact', on); try { localStorage.setItem('rng-view-v1', on ? 'compact' : 'cards'); } catch (e) {} update(); };
     $('sumEdit').onclick = () => { const d = $('fShiny').closest('details'); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
   }
   new MutationObserver(update).observe(out, { childList: true });
+  try { if (localStorage.getItem('rng-view-v1') === 'compact') out.classList.add('compact'); } catch (e) {}
+  out.addEventListener('click', e => { // compact list: tap a card (not one of its buttons) to open or close it
+    const c = e.target.closest('.card'); if (!c || !out.classList.contains('compact') || e.target.closest('button,a,input,select,textarea')) return;
+    c.classList.toggle('open'); });
+  out.addEventListener('click', e => { const b = e.target.closest('.ccb'); if (b && window.openCatch) openCatch({ sp: +b.dataset.sp, lv: +b.dataset.lv, hpiv: +b.dataset.iv, game: b.dataset.g }); });
   // labels for the IV filter inputs
   const SN = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'];
   document.querySelectorAll('input[data-q]').forEach(e => { if (!e.getAttribute('aria-label')) e.setAttribute('aria-label', 'Only ' + e.dataset.q + ' ' + SN[+e.dataset.i]); });
@@ -2818,6 +2848,7 @@ pnl.onclick = e => { if (e.target === pnl) pnl.classList.remove('on'); };
     if (!noScroll && n !== prev && mode !== 'all') { main.style.setProperty('--dx', (n > prev ? 28 : -28) + 'px'); main.classList.remove('go'); void main.offsetWidth; main.classList.add('go'); }
     document.querySelectorAll('#steps button').forEach(b => b.classList.toggle('on', +b.dataset.s === n));
     if (mode !== 'all' && n < 4) document.querySelectorAll('main details.sec[data-st="' + n + '"]').forEach(d => { d.open = true; });
+    if (mode !== 'all' && n === 3) { const fd = $('fShiny').closest('details'); if (fd) fd.open = true; } // v66: step 3 is the filters, so show them
     $('stepBack').style.visibility = n > 1 ? '' : 'hidden';
     $('stepNext').style.display = n < 3 ? '' : 'none';
     if (n < 3) $('stepNext').textContent = 'Next: ' + NAMES[n + 1] + ' →';
@@ -3236,15 +3267,15 @@ const CATCH = {"n7":["Rowlet","Dartrix","Decidueye","Litten","Torracat","Inciner
     return o;
   }
   const opt = (v, t, sel) => '<option value="' + v + '"' + (sel ? ' selected' : '') + '>' + esc(t) + '</option>';
-  function openCatch() {
-    const st = ld(), cx = ctx(), game = cx.game || st.game || 'oras';
+  function openCatch(pre) {
+    const st = ld(), cx = Object.assign(ctx(), pre && pre.sp ? pre : {}), game = cx.game || st.game || 'oras';
     openP('<h2>Catch rate</h2><p class="d" style="margin:0 0 8px;font-size:.85rem">Chance to catch with each ball, per throw. Formula and ball values from Dragonfly Cave’s Gen VI/VII capture mechanics.</p>' +
       '<label for="ccG">Game</label><select id="ccG">' + GAMES.map(x => opt(x[0], x[1], x[0] === game)).join('') + '</select>' +
       '<div class="row"><div><label for="ccS">Pokémon</label><input id="ccS" list="ccSL" autocomplete="off" spellcheck="false" placeholder="e.g. Electrode" value="' + (cx.sp ? esc(NAME(cx.sp)) : '') + '"><datalist id="ccSL">' + ALL().map(n => '<option value="' + esc(n) + '">').join('') + '</datalist></div>' +
       '<div><label for="ccL">Level</label><input id="ccL" inputmode="numeric" autocomplete="off" value="' + (cx.lv || 50) + '"></div></div>' +
       '<div class="row"><div><label for="ccH">HP left</label><select id="ccH">' + [[100, 'Full'], [75, 'About ¾'], [50, 'About half'], [25, 'About ¼'], [10, 'Red (about 10%)'], [-1, '1 HP (False Swipe)']].map(x => opt(x[0], x[1], x[0] === 100)).join('') + '</select></div>' +
       '<div><label for="ccSt">Status</label><select id="ccSt">' + [['none', 'None'], ['slp', 'Asleep'], ['frz', 'Frozen'], ['par', 'Paralyzed'], ['psn', 'Poisoned'], ['brn', 'Burned']].map(x => opt(x[0], x[1])).join('') + '</select></div></div>' +
-      '<div class="row"><div><label for="ccT">Turn</label><input id="ccT" inputmode="numeric" autocomplete="off" value="1"></div><div><label for="ccIV">HP IV (if known)</label><input id="ccIV" inputmode="numeric" autocomplete="off" placeholder="any"></div></div>' +
+      '<div class="row"><div><label for="ccT">Turn</label><input id="ccT" inputmode="numeric" autocomplete="off" value="1"></div><div><label for="ccIV">HP IV (if known)</label><input id="ccIV" inputmode="numeric" autocomplete="off" placeholder="any" value="' + (cx.hpiv >= 0 ? cx.hpiv : '') + '"></div></div>' +
       '<label class="chk"><input type="checkbox" id="ccDark">Night or in a cave (Dusk Ball)</label><label class="chk"><input type="checkbox" id="ccWater">On or in water (Dive Ball)</label>' +
       '<label class="chk"><input type="checkbox" id="ccCaught">Already caught this species (Repeat Ball)</label>' +
       '<div id="cc7"><label class="chk"><input type="checkbox" id="ccFish">Fishing (Lure Ball)</label><label class="chk"><input type="checkbox" id="ccLove">Same species, opposite gender to yours (Love Ball)</label>' +
