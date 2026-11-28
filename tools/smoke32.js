@@ -18,7 +18,9 @@ let fails = 0; const ok = (c, m) => { console.log(c ? 'OK  ' : 'FAIL', m); fails
   for (let i = 1; i <= 6; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - i * 20 }] }); await p.waitForTimeout(16); }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(100);
   const st1 = await p.evaluate(() => document.querySelector('#pnl .sheet').scrollTop);
-  await p.mouse.click(x, y - 120); await p.waitForTimeout(300); // the click iOS fires after dragging a switch
+  // the click iOS fires after dragging a switch: aim at the switch of the row now under the finger (not its 2 px border)
+  const sw = await p.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y), f = e && e.closest('.frow'), s = f && f.querySelector('.hapSw'); if (!s) return null; const r = s.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, [x, y - 120]);
+  await p.mouse.click(sw ? sw[0] : x, sw ? sw[1] : y - 120); await p.waitForTimeout(300);
   ok(!(await picked()), 'drag-to-scroll then click: no target picked (list scrolled ' + (st1 - st0) + ' px)');
   // 2) a normal tap still picks a target
   [x, y] = await row(); await p.touchscreen.tap(x, y); await p.waitForTimeout(400);

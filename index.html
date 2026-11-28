@@ -146,7 +146,10 @@ label.chk input[type=checkbox]{width:22px;height:22px;flex:0 0 22px;margin-right
 #sumBar{position:sticky;top:0;z-index:4;display:none;align-items:center;gap:8px;flex-wrap:wrap;background:var(--bg);border-bottom:1px solid var(--bd);padding:6px 0;font-size:.85rem}
 #sumBar b{font-family:var(--px)}
 #sumBar button{width:auto;padding:0 12px;margin-left:auto;font-size:.8rem}
-#sumBar #sumFS{flex:1 1 100%;margin-left:0;min-height:36px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-color:var(--ac);font-weight:600}
+#sumBar #sumCC{flex:0 0 auto;margin-left:0;min-height:36px;font-weight:600}
+#sumBar #sumFS{flex:1 1 0;min-width:55%;margin-left:0;min-height:36px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-color:var(--ac);font-weight:600}
+.ccr{display:flex;justify-content:space-between;gap:8px;align-items:center;border:1px solid var(--bd);border-radius:6px;background:var(--card);padding:8px 10px;margin:6px 0}
+.ccr small{display:block;color:var(--mut);font-size:.75rem}.ccr .ccp{text-align:right;white-space:nowrap}.ccr .ccp b{font:700 1.05rem var(--px)}.ccr.off{opacity:.6}
 .fsSug{margin:0 0 10px}.fsSug .frow.on{border:2px solid var(--ac);background:var(--hero);font-weight:600}
 
 /* steps and target cards */
@@ -2664,6 +2667,7 @@ pnl.onclick = e => { if (e.target === pnl) pnl.classList.remove('on'); };
       ['Filters', 'Zet shiny, nature, hidden power, geslacht, ability en minimum-IV\'s. Per IV kun je "0" of "31" aantikken. De zoekactie gaat automatisch door tot de eerste match; "Search further" zoekt verder.'],
       ['Delay en tijd', 'Delay is het aantal frames dat het spel extra verbruikt. De tijd naast een frame is de wachttijd vanaf je seed. Onder Settings kun je kiezen of tijden in minuten/uren of alleen in seconden staan.'],
       ['Horde routes', 'Kies bij Hordes je spel en route: je ziet de drie hordes daar met soort, level en hoe vaak elke verschijnt (60%, 35%, 5%). Tik op degene die je jaagt, zodat elke positie de juiste soort en geslachtsverhouding krijgt, ook bij gemengde hordes zoals Nidoran♂ met één Nidoran♀. De gegevens komen uit 3DS RNG Tool.'],
+      ['Catch rate', 'Menu → Catch rate (of 🎯 bij de resultaten) toont per worp de vangkans met elke bal, en hoeveel ballen je nodig hebt voor 90%. Stel spel, Pokémon, level, resterende HP, status, beurt en omstandigheden in (nacht/grot, water, al gevangen...). Het Pokédex-aantal bepaalt critical captures. Formule en balwaarden van Dragonfly Cave (Gen VI/VII capture mechanics).'],
       ['Check a miss', 'Gen 6-eieren, hordes en stationary/gifts: krijg je een andere Pokémon dan voorspeld, tik dan op “Missed? Check what you got” bij het resultaat (of Check a miss in het menu). Vul in wat je kreeg: nature, IV’s of stats, characteristic, ability. Elk frame rond je doel wordt opnieuw berekend met je instellingen en je ziet welk frame je echt raakte, bijvoorbeeld +3. Zit je elke keer evenveel ernaast, pas dan Delay aan zoals voorgesteld.'],
       ['Recent en Targets', 'Recent bewaart je laatste zoekopdrachten; tik er één aan om alle velden terug te zetten. Bij een resultaat zet je met de ster een doelframe vast; die staan onder Targets. Met Compare zet je twee resultaten naast elkaar.'],
       ['Wat niet kan', 'Een timeline met live geheugen van de 3DS (NTR) bestaat niet in een webpagina. Resultaten zijn niet vergeleken met de originele tool of op een echte 3DS getest; controleer bij twijfel het eerste frame in het spel.']],
@@ -2672,6 +2676,7 @@ pnl.onclick = e => { if (e.target === pnl) pnl.classList.remove('on'); };
       ['Filters', 'Set shiny, nature, hidden power, gender, ability and minimum IVs. Per IV you can tap "0" or "31". The search continues automatically to the first match; "Search further" keeps going.'],
       ['Delay and time', 'Delay is the number of extra frames the game consumes. The time next to a frame is the wait from your seed. In Settings you can choose minutes/hours or seconds only.'],
       ['Horde routes', 'For Hordes, pick your game and route: you see the three hordes there with species, level and how often each appears (60%, 35%, 5%). Tap the one you are hunting so each position gets the right species and gender ratio, including mixed hordes like Nidoran♂ with one Nidoran♀. The data comes from 3DS RNG Tool.'],
+      ['Catch rate', 'Menu → Catch rate (or 🎯 on the results) shows the chance to catch with every ball, per throw, and how many balls you need for 90%. Set the game, Pokémon, level, HP left, status, turn and conditions (night/cave, water, already caught...). The Pokédex count sets critical captures. Formula and ball values from Dragonfly Cave’s Gen VI/VII capture mechanics.'],
       ['Check a miss', 'Gen 6 eggs, hordes and stationary/gifts: if you get a different Pokémon than predicted, tap “Missed? Check what you got” on the result (or Check a miss in the menu). Enter what you got: nature, IVs or stats, characteristic, ability. Every frame around your target is recalculated with your settings and you see which frame you really hit, for example +3. If you are off by the same amount every time, change Delay as suggested.'],
       ['Recent and Targets', 'Recent keeps your last searches; tap one to restore every field. Use the star on a result to pin a target frame; pinned ones live under Targets. Compare puts two results side by side.'],
       ['Limits', 'A live-memory timeline (NTR) is not possible in a web page. Results are not checked against the original tool or a real 3DS; if in doubt, verify the first frame in game.']]
@@ -2780,8 +2785,10 @@ pnl.onclick = e => { if (e.target === pnl) pnl.classList.remove('on'); };
     bar.style.display = 'flex';
     const fk = window.fsFor ? fsFor() : [];
     bar.innerHTML = '<span><b>' + n + '</b> result' + (n === 1 ? '' : 's') + (f.length ? ' · ' + f.map(esc).join(' · ') : ' · no filters') + '</span><button type="button" class="sm" id="sumEdit">Edit filters</button>' +
-      '<button type="button" class="sm" id="sumFS">📺 ' + (fk.length ? 'Final screen: ' + esc(fsName(fk[0])) : 'Final screens') + '</button>';
+      '<button type="button" class="sm" id="sumFS">📺 ' + (fk.length ? 'Final screen: ' + esc(fsName(fk[0])) : 'Final screens') + '</button>' +
+      (!['egg', 'id'].includes($('kind').value) && window.openCatch ? '<button type="button" class="sm" id="sumCC">🎯 Catch rate</button>' : '');
     $('sumFS').onclick = () => { if (fk.length) openFS(fk[0]); else { fsSel = null; showFS(); } };
+    if ($('sumCC')) $('sumCC').onclick = () => openCatch();
     $('sumEdit').onclick = () => { const d = $('fShiny').closest('details'); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); } };
   }
   new MutationObserver(update).observe(out, { childList: true });
@@ -3138,6 +3145,141 @@ document.addEventListener('click',function(e){if(!e.isTrusted)return;if(state===
   window.openMiss = openMiss;
   const fm = $('fabm'); if (fm) { const b = document.createElement('button'); b.type = 'button'; b.id = 'mxB'; b.textContent = 'Check a miss'; b.onclick = () => openMiss(-1, 0); fm.appendChild(b); }
   $('out').addEventListener('click', ev => { const b = ev.target.closest('.mxb'); if (b) openMiss(+b.dataset.f, +b.dataset.p || 0); });
+})();
+</script>
+<script>
+const CATCH = {"n7":["Rowlet","Dartrix","Decidueye","Litten","Torracat","Incineroar","Popplio","Brionne","Primarina","Pikipek","Trumbeak","Toucannon","Yungoos","Gumshoos","Grubbin","Charjabug","Vikavolt","Crabrawler","Crabominable","Oricorio","Cutiefly","Ribombee","Rockruff","Lycanroc","Wishiwashi","Mareanie","Toxapex","Mudbray","Mudsdale","Dewpider","Araquanid","Fomantis","Lurantis","Morelull","Shiinotic","Salandit","Salazzle","Stufful","Bewear","Bounsweet","Steenee","Tsareena","Comfey","Oranguru","Passimian","Wimpod","Golisopod","Sandygast","Palossand","Pyukumuku","Type: Null","Silvally","Minior","Komala","Turtonator","Togedemaru","Mimikyu","Bruxish","Drampa","Dhelmise","Jangmo-o","Hakamo-o","Kommo-o","Tapu Koko","Tapu Lele","Tapu Bulu","Tapu Fini","Cosmog","Cosmoem","Solgaleo","Lunala","Nihilego","Buzzwole","Pheromosa","Xurkitree","Celesteela","Kartana","Guzzlord","Necrozma","Magearna","Marshadow","Poipole","Naganadel","Stakataka","Blacephalon","Zeraora"],"cr6":"LS0tLS0tLS0t/3gt/3gt/3gt/3//Wv9avkv/Wut4Let4LZYZvkuqMv9a/3gtvku+S/8y/1q+S75Lvkv/eC3IZDK0Wi3/eC2+PP94Lb48vku+PC2+Lb5Lvku+PL5aLS2+S+E8vjxaLb5LLS0tvjx4PB4tLeFL4TzhPC0tLS0tLS3/LS0jLS0tLS0tLS0tLRkDAwMtLS0DLS0tLS0tLS0tLf9a/1r/Wv9aWr5Lvpaqvku+S+t4LS2+S0Et/3gtLet4S/9aLS0eRi3hLTy+S748Gb5LLRm+LTx4PL5L4Us8vkstGRl4LS14PC0tLUstLS0tLR4DAwMtLS0DAy0tLS0tLS0tLS3/f/9a/3gteC3/eC3/eC3ILb4t63gtyEv/Wv94Lf94Lb54LbTIlv//PC0ttFottFp4LcjIlpaW4UvhPH08/5Za/zz//3gtvjz/LVpaLS2+S82b/1otLS0t/zwtyOEtvlrILR59vkv/eC3/PDwZ4S0tLQMDAwMDAwMDAwMtAwMtLS0tLS0tLS3/eC3/f/8t63gt/0stLS0teC0teC3Ivku+S75LLX08vjwtHr5LeOE8/1r/kYIeZC0tLTJLLYw8eC2MS8i+Sxl4PC0eHh4eHh4eHi0tHjIeLTwtSy0DAwMDAwMDAwMeAwMtAwMtLS0tLS0tLS3///94Lf9avku+S75Lvkv/eC2+S/94Lb4teDz/tFot/3gtLS3/eC3/eC2+S75LGbRaLXg8/75LtFotvlotLS0tvjxLLf88yGQyyGQyvi3/eC2+S8jIS75LvjxLvkv/WoI8Hr48Hv9avlotSzwteDwZyEtLtC0tvlp4LS2+PL48WlotLS0tDwMDAwMDAwMDAwMDAy0tLS0tLS0tLf9//3gt/3gt3EHheC3ILdxBoL5LtFotyIzIjL5QeC3hN+E3vkstLS0tLWS0PC0tLUt4PHg8vje+LS0tAwMDAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","cr7":"LS0tLS0tLS0t/3gt/3gt/3gt/3//Wv9avkv/Wut4Let4LZYZvkuqMv9a/3gtvku+S/8y/1q+S75Lvkv/eC3IZDK0Wi3/eC2+PP94Lb48vku+PC2+Lb5Lvku+PL5aLS2+S+E8vjxaLb5LLS0tvjx4PB4tLeFL4TzhPC0tLS0tLS3/LS0jLS0tLS0tLS0tLRkDAwMtLS0DLS0tLS0tLS0tLf9a/1r/Wv9aWr5Lvpaqvku+S+t4LS2+S0Et/3gtLet4S/9aLS0eRi3hLTy+S748Gb5LLRm+LTx4PL5L4Us8vkstGRl4LS14PC0tLUstLS0tLR4DAwMtLS0DAy0tLS0tLS0tLS3/f/9a/3gteC3/eC3/eC3ILb4t63gtyEv/Wv94Lf94Lb54LbTIlv//PC0ttFottFp4LcjIlpaW4UvhPH08/5Za/zz//3gtvjz/LVpaLS2+S82b/1otLS0t/zwtyOEtvlrILR59vkv/eC3/PDwZ4S0tLQMDAwMDAwMDAwMtAwMtLS0tLS0tLS3/eC3/f/8t63gt/0stLS0teC0teC3Ivku+S75LLX08vjwtHr5LeOE8/1r/kYIeZC0tLTJLLYw8eC2MS8i+Sxl4PC0eHh4eHh4eHi0tHjIeLTwtSy0DAwMDAwMDAwMeAwMtAwMtLS0tLS0tLS3///94Lf9avku+S75Lvkv/eC2+S/94Lb4teDz/tFot/3gtLS3/eC3/eC2+S75LGbRaLXg8/75LtFotvlotLS0tvjxLLf88yGQyyGQyvi3/eC2+S8jIS75LvjxLvkv/WoI8Hr48Hv9avlotSzwteDwZyEtLtC0tvlp4LS2+PL48WlotLS0tDwMDAwMDAwMDAwMDAy0tLS0tLS0tLf9//3gt/3gt3EHheC3ILdxBoL5LtFotyIzIjL5QeC3hN+E3vkstLS0tLWS0PC0tLUt4PHg8vje+LS0tAwMDAy0tLS0tLS0tLf94Lf9//3gt4Twtvku+Wjy+S748yGS+S75LeC2MRut4LTwtLVotjDw8AwMeLUa0LVBGGS0tLQMDAwMtLS0tLS0tLS0tLf8DAy0tHh4D","hp6":"LTxQJzpOLDtPLTI8KC1BKD9THjcoQSM8IzwySzdGWi49UUZfJklzjChLLTxLIzw8RgojKEEyUChBN1ooQVoZKDdGUFoyQVAoUCg3UDJBWl8ZMjQjPEFaUGkeMh4tPCM8VR43KDw8XzI8MjJaKEFQafpBaR43LVAePChGQUFBQUsUX4IwN4JBQUEjRh48UKBaWlopPVtqZC08UCc6TjJBVSNVPGQoNyhGVUt9FDJaIzcoQTdGWktGZEZaIzdLNx5LQTdfQV88XzwwvkYyS2RBSzxaQUYUUDc8WigyMmQ3I0stQUEtS0taWlVJNyMyLS0tX/9ac2QyRmRqamQoMkYtPFAyRmQjRiZOLTI8MjwoPFAoRlooPCg8HCZEKEY8PDxQlh89AUBUaEiQMh4yRjIyMjxGHjwoRjw8QUEyRmQtRoKqPEZGPFA8LTJQMkYtS0lJRkYybis/KDxCVi1LFF9GPCxAFChjQUFfMlBGWm4jNzdkKy1BXyg8UFBQUFBQZGRpZDI3S18sQEw1QFQoN1U7TyVNLTxQKDxDYR48KDxGHkY8N1UtRkxvS1qWN0E8ZDFHLT9nOUMyFGRMMjpEbIcoRkRsKEYwU0oxRS08WkZGbnNkS0tVVkFBS25VRDwtRjJLUEtkWltulnhQZEZkeGQtPEtBWm43S18tPC1BVSlAMksySzJLTHQyPlAtSzdGVTdDPG5nS1VpMktpeEstN0seKDwoPC1GRjI8X0ZpSzJGMkFIJjo2SjdLMlAoPDdLLTxGLUFuPkskM0c8UDcyRkVyN2SlMkYsSig8PCNBVTdLMjw8LkJMN19GMlBtLUFNO1ktQV9GZEZuVTo0SFw3VVtbW09PZGRZfVtkRzg9WCg7Syk2SCZVLT5OJi1QPlYsNk5Ce0NfSz5KLTs8TmU+UjVWKkgyQTJHLD46Uk17X05DMi1EWjkrVTFBN18oVX5+bDJQUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","sp6":"LTxQQVBkKzpOLR5GMiNLOEdlSGFGZDdQWm4oQSk4TDJBVSM8QWQULTdaHigyGR4tWl94WnM3VUZfPF9aWkZaaXgjLTcoN0ZGZBQjLVppDx4tRjxLZC1GGTIoRlBfbkYqQzJLZIwoNyMtV0weIzwZKDI8WjxVP0RVc1ppX2ldVW5QUTwwN0GCQSgjNzdQgh5VZFoyRlCCZC08UEFQZCs6ThRaMkY3VR4ogkNDPA8PFChGXyMtNzIoMh5GMlBuVR4eXw8jbkFbHlUwIVUPKC1VHh4tVUEFVXMoNxQeMjIjQS1LRkZBX1UoMjxVSyNGQV9TZDdzZFUpMz1uWmRGX3gtN1AoMjwjRjxkFA9BD0EeMkYePFBVfVVBKDJQQTwjRh5aZCigKBwwRBkyFB4yRjIyHigyPFBBaV9fVVVBKDdBXzw8IygUPFA8CkZkIzcyUFpBRkY8PCM3N0sXK0stUFFGKC1BGRkzQUsXMlAZLUEgNDQ3YTIyZB4yRjIyMm5uWlpfZJYfJDg9UWwoMjw8UGQfRxlBLTxGN1o6Oh4eJCRCRihfVXMjVSInc0ZQVWlpR1VwLUpUFyEKPB5bIypSZgU8WiAvQV8yVS5CWzIoPH08MigyX1NQX19BX1BaUCgtbltfUHNaZE1kWlVQZH1keGQ/U3EtN0EtPEYqTTc8UEJqQGVAZUBlGB0rQV1MdA8UGUhyRFgyIygtQEVKLVUqKlw5L3BCdB5aYkFKXDJfPDctMDphHh4WIEZuQUtBaUtzLTdBFB4eN2IsO09LX2c8FA8eKDxBQWwKFB4yWjwoMh4oFDdQOUNhKDJpGZEgQWkwIzc8Rjc8UDxQQW0mOmI8ZGxsbG9vWlplX2xaYyY5QDxJaEdhejlOPlR+Ix1ZSGoqNEs0RCs6ZkRoHCM8Fx0xSC1JMkQeLCw7Rm0wRy46PHZlMig8UEsmODNUHBw3e2NjXzJGRgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","hp7":"LTxQJzpOLDtPLTI8KC1BKD9THjcoQSM8IzwySzdGWi49UUZfJklzjChLLTxLIzw8RgojKEEyUChBN1ooQVoZKDdGUFoyQVAoUCg3UDJBWl8ZMjQjPEFaUGkeMh4tPCM8VR43KDw8XzI8MjJaKEFQafpBaR43LVAePChGQUFBQUsUX4IwN4JBQUEjRh48UKBaWlopPVtqZC08UCc6TjJBVSNVPGQoNyhGVUt9FDJaIzcoQTdGWktGZEZaIzdLNx5LQTdfQV88XzwwvkYyS2RBSzxaQUYUUDc8Wig8MmRBI0stVUEtS0taWlVJNyMyLS0tX/9ac2QyRmRqamQoMkYtPFAyRmQjRiZOLTI8MjwoPFAoRlooPCg8HCZEKEY8PDxQlh89AUBUaEiQMh4yRjIyMjxGHjwoRjw8QUEyRmQtRoKqPEZGPFA8LTJQMkYtS0lJWloybis/KDxCVi1LFF9GPCxAFChjS0FfMlBGWm4jNzdkKy1BXyg8UFBQUFBQZGRpZDI3S18sQEw1QFQoN1U7TyVNLTxQKDxDYR48KDxGHkY8N1UtRkxvS1qWN0E8ZDFHLT9nOUMyFGRMMjpEbIcoRkRsKEYwU0oxRS08WkZGbnNkS0tVVkFBS25VRDwtRjJLUEtkWltulnhQZEZkeGQtPEtBWm43S18tPC1BVSlAMksySzJLTHQyPlAtSzdGVUFDPG5nS1VpMktpeEstN0seKDwoPC1GRjI8X0ZpSzJGMkFIJjo2SjdLMlAoPDdLLTxGLUFuPkskM0c8UDcyRkVyN2SlMkYsSig8PCNBVTdLMjw8LkJMN19QMlBtLUFNO1ktQV9GZEZuVTo0SFw3VVtbW09PZGRZfVtkRzg9WCg7Syk2SCZVLT5OJi1QPlYsNk5Ce0NfSz5KLTs8TmU+UjVWKkgyQTJHLD46Uk17X05DMi1EWjkrVTFBN18oVX5+bDJQUEROTi1BXzI8UCM3UDBYLzlNL2FLKDwtSy0yMkZkJkQoRig8MERGeCo0SDNaZBlLN1U3X188QTxBN0RORi03S0ZGRkYrK4mJbWtHU2E732FQWkNJPTVY","sp7":"LTxQQVBkKzpOLR5GMiNLOEdlSGFGZDdQWm4oQSk4TDJBVSM8QWQULTdaHigyGR4tWl94WnM3VUZfPF9aWkZaaXgjLTcoN0ZGZBQjLVppDx4tRjxLbi1GGTIoRlBfbkYqQzJLZJYoNyMtV0weIzwZKDI8WjxVP0RVc1ppX2ldVW5QUTwwN0GCQSgjNzdQgh5VZFoyRlCCZC08UEFQZCs6ThRaMkY3VR4ogkNDPA8PFChGXyMtNzIoMh5GMlBuVR4eXw8jbkFbHlUwIVUPKC1VHh4tVUEFVXMoNxQeMjIjQS1LRkZBX1UoMjxVSyNGQV9TZDdzZFUpMz1uWmRGX3gtN1AoMjwjRjxkFA9BD0EeMkYePFBVfVVBKDJQQVAjRh5aZCigKBwwRBkyFB4yWjIyHigyPFBBaV9fVVVBKDdBXzw8IygUPFA8CkZkIzcyUFpBRkY8PCM3N0sXK0stUFFGKC1BGRkzQUsXMlAZLUEgNDQ3YTIyZB4yRjIyMm5uWlpfZJYfJDg9UWwoMjw8UGQfRxlBLTxGN1o6Oh4eJCRCRihfVXMjVSInc0ZQVWlpR1VwLUpUFyEKPB5bIypSZgU8WiAvQV8yVS5CWzIoPH08MigyX1NQX19BX1BaUCgtbltfUHNaZE1kWlVQZH1keGQ/U3EtN0EtPEYqTTc8UEJqQGVAZUBlGB0rQV1MdA8UGUhyRFgyIygtQEVKLVUqKlw5L3BCdB5aYkFKXDJfPDctMDphHh4WIEZuQUtBaUtzLTdBFB4eN2IsO09LX2c8FA8eKDxBQWwKFB4yWjwoMh4oFDdQOUNhKDJpGZEgQWkwIzc8Rjc8UDxQQW0mOmI8ZGxsbG9vWlplX2xaYyY5QDxJaEdhejlOPlR+Ix1ZSGoqNEs0RCs6ZkRoHCM8Fx0xSC1JMkQeLCw7Rm0wRy46PHZlMig8UEsmODNUHBw3e2NjXzJGRio0RkZaPCgyPEFLPC0tLiQrPytdVHw8cCgtIy0jGyojLQ8eTXUyPCA+SGQ8UFAoDyMFO188QSRgYFwkKC1BVYJfS1UlJWFhZ0+XUz1tK09BfUl5DWuP","ty":"CwMLAwsDCQkJCQkCCgoKCgoKBgYGBgYCBgMGAwYDAAIAAgACAAAAAAACAAIDAwMDDAwMDAQEBAQDAwMDAwQDAwMDAwQRERERCQkJCQARABEDAgMCCwMLAwsDBgsGCwYDBgMEBAQEAAAAAAoKCgoBAQEBCQkJCQoKCgoKAQ0NDQ0NDQEBAQEBAQsDCwMLAwoDCgMFBAUEBQQJCQkJCg0KDQwIDAgAAgACAAIKCgoOAwMDAwoKCg4HAwcDBwMFBA0NDQ0KCgoKDAwMDAsNCw0EBAQEAQEBAQAAAwMDAwQFBAUAAAsLAAAKCgoKCgoKCgoKCg0NEQYCDg0MDAkJBgYAAAoKCgIKDgAAAAAKCgwMCQkAAAUKBQoFCgUKBQIAAA4CDAIJAg8PDw8PAg0NDQ0LCwsLCwsJCQkJCQkKCgoKCgoAAAAAAAIAAgYCBgIGAwYDAwIKDAoMDAwREQARERERAg0CDQIMDAwMDAwLCwoRChEFBQoKCwILAgsCAAALCwsLBgIKBAoEDQ0QEBACCg0HBw0NDQ0ADQYGBggAAAQCCAQRERERCgMGCAYFBgEQDgAAAAAJCQkFDgQOBAoFCgoKCg4CCgIIAhAJEAkKDwQEBAQAAAAAAAABAQEBDg0MDAkJAAAAAAwMCQkKCgUEBQQFEA0CCQINCwsLCwsLCwkJCQEJAQoKCgQKBBAQEBAAAAAABgYGBgYCBgYGAwoLCgsKCwsLCxALEAACAAIKAgoCDRENEQ0RBgoGAgsLCwEAAAAAAAAGBAYCBgcAAAAAAAABAQEBABEFBQAAAAAQBwgRCAUIBQgFAQ0BDQwMDAwMDAwMBgYGBgsDAwMDAwoQChAKCgoKCQQJBAkJDQ0NDQAABAQEDwQPCwsLEAACDwIAAAMDBQ0FDQoECgQKCgoQBA0EDQULBQsFBgUGCgoKCgAAAAAHBwcHBwcHBwsCDQ0QEA0NDg4ODg4KDgoOCgoKCgoKCgoFCgoPDw8PDwIIDQgNCA0FBQ4OCAgPDQ8NCgoEBA8CCA0NDQsLCwsLBAkJCQEJAQoKCgoKCAACAAIAAgAAAAoGBgYGDAwMDAwMCwMLAwUFBQUFCAUIBgYGCwYCBgIGAgwMCgoKCgsLCwsKCgoEAAAHAgcCAAAAAAcHEAIAAAAADQ0DEAMQCA0IDQUFDREAAAACBxAPBA8EDwQAAAEBAQgEBAQEAwYDEAMBAwELCwoKCgoKAgsOCw4QDgwIAAAEBQsLDAwJCRECBgILCw4OBAIOBAAADQEFCAcHDgcMBw0NDQ0NDQgPCg8JCAAABw8NDQoKCgoQEAsLAAANCQsLCwsLCwkJCQEJAQoKCgoKCgAAAAAAAAAAAAAQEBAQCwsLCwkJCQkKCgoKDQ0NDQACAAIAAgwMDAwFBQUFBQUNAg0CBAQECAAAAQEBAQEBCgoKBAoEAQEBAQYLBgsGCwYDBgMGAwsRCxELCwsLCgoEEAQQBBAJCQkJCwsGBQYFEAEQAQ0CBwcHBwoFCgUFAgUCAwMDAxAQEBAAAAAADQ0NDQ0NDQ0NDQ0NCgIKAg4ODg4ODgALAAsMAgYGBggLAwsDCgcKBwoKBgwGDAsICwgICAgICAgMDAwMDAwNDQ0NBwkHCQcJDw8PDw8PDg4ODg4OBgYGBgQMAQEBAQ8PBAcEBxAIEAgAAAACAAIQAhACCQkGCBAPEA8QDwYJBgkIAQUBCwECAgwCDwkPDAQCDw4KAQANBggLCwsLCwEJCQkJCQ0KCgoKChAAAAAEAAIJAgkCBgYGBgYCCQAJABEREREREQsLCwsBAQEQAAANDQ0NCAcIBwgHEREREREREREQDRANBQoFCgMKAw8KCgoKDAAMAAUPBQ8FDgUOEREBAgwRBREPDw8PDw8IEQcLBwsHCwcLDg4ODgIPAg8RERACDwQFEQ0HCQoLAgsCCwcJCQkJCRAKCgoKChEAAgACAAIAAAAABgYGDAYMAQEBDgkCBhEGEQUFBQUKCgMKAwoEBAQECgYKBgsLCwsLEQsRAwkDCQABAAELCwsLCwsREQANAQEGCgYKBwQHBAoKAAAAAAUCAAAJDwwIBxEKDQAPBwsPDw8BDwEMEQ0RCxEKEQ0NDQ0NCA0HBQMGAQYBDAwIAgsIEA8NDQgRAQcDAwMPBQgJBwwM","wt":"RQCCAOgDVQC+AIkDWgDhAFcDHQBjAEABIABkACcBEgAsAYsBIwC5ABQAfAFFAIoCPAAsAXgAJwFGAMgAWAJaAMMAbAJLAJABYwDHADcAeABLACYCNgBWALoANgAnASwBfQAIAE0BKgBAAcQA/gIYAUABvgAOBnwAyAAcAsMANQLgAcMAwQIUBSgAQACbAMcBJgLIABoEuAssAbYDaAERAzwAWAKWAIgBVAOEA7AELAEsASgALQUBAAEAlQE0CEQB9AJBAFgCaACaAhkAsARBAMIB8gH2AY8CCgBfAH4EsARaAV4BIANQAPoAlgCGAVkBIAMhAjAClgEsAb0BJgJ0A2QALgmYCCgAQQAiAfUA+gBtAUsAXgFzAJUBTgL4ESoCDgJYAiEApQA0CMQEKABAAJ4A7QNPAL4AGwNfAPoAeAM8AEUB1ACYAWwAZAFVAE8B7gJ4AOEAFAAeAAoADwAgABQAlgBOAIUAZwI6AFUAHQF8AVMBBQAKAB4AcwASAFUAfAFVAO4CCQEOARUAGwMKADIAHQGfAUgA6gSMAIgCoA9OAOcBJwCcBM0AHAIYAVgA6gReASYCQQAuAjIAeAAdAaAAmAj5AWwAXgHwBU8BsARFAcgCRALSAOABPADrANYA8wLUAfQGvAdOB9AC8AXkB3AIxgcyADIA2AAKAhkAwwAIAkwAGAEzA4gAcgGvAEUBJABkABwBcwA8ARoARQEmAigAGAFUAhcAxgBfABgBQgDKAOQBEQAkAC0AiAHwANEBGQU3AHgADACjAJUBSANgA+oJFADKA24ARgFuAHMAWAKwBBAOcAA7AZgAkgEqACoAsQCxABQAZwAgA9AAeAMUBYwP8ACYCCQDMgHLAjIAlgCZADQDAQIGAwwAzgCTAQ0CkAYEBhMA7ABzAEgB1wA4BO4AXAJ9AKoCSgBUBggA3AAXAH0AlgAyAegDCgDWAYwAqAAFCosBbAPiBQ0CDgHiAOoAVwClAVEEAgS4A+kHfBX8CNYGAgiQAVgCwA0cJREICwBgAmYAygMcDD4A3AAmAjQA5gBNAxQAmwD5AMgAOwEWAP8AXwAxAaQBDACRADsBAQQ6AtcFIgBBAOkANwCBAScAJwFPASEAXQA/ACsBywAMAJYANwBNASwAEQEnALYBBgDAAHwBXQJOB5YAggD0ABMAOATNADACtgMaBMoAHALvAbgLeABnAuYAvAEOAUYA8ACKAvkBSwVUAQgHeAUMCwYFagWoAnwBAwL/AAMBqQFeC1QBCAJIDSoECgEDAAMAAwADAK4aIA3MEGgQTB1YAx8ADgD5ARUAgAwoAFEAoAB2AmMAKwLcBTsA9QCyA3QADgEpAJMAYgJlAHcBaQAxAW4AGAGHACIB6QBdAhUAlgAiASoBGwO0APwDKAoVAGkAVQCUATYBfQCQAWYDLQCqAGwCKwL+ARkASQDNADUASQLVBwYAQgBCAKMAtACYAE4BwwN3AaEDGAGRANAHdgAsAYwADwD9AqUAKgNfAEABNgExBH0AKwM6AEsAOgC0ALgBCgBQAMkANwDyADkAmgE/AsMAnQMyADsASgEKAGkASgFGBTwBBgCPALwATATSAP4BKgMDANwAJQNaAFkBHwCCAFcBtABoAR8EVQAoCsgFTQD9AG4AyABjAW4FmAPkDGYAvAKyA2kAmgFaAIsBRAJKAa0A9AFABiABzAHECSgK0Ad2AmIC5Ax6DagCsgzlAUEAOQNaACIBhANeAJEAhgFGAG0AkAEyAKgBEQCgAPUAGQBUAKoAhwAvAwEACQBkADYBjgNQAFAFGAEjAFUAFAAtABICBQCbACMAMgAjANYBNgHAA0kALwNTAGEBPADSAAQBjAr8AMoI6wDXABYAOQAcAK8A4QUeAEYAxgIyAH0A4wO6E1AAUgNmCO4H6gtYAFoAngcPAKAAbgErAPoAPgNLAK8AuAEMAJQABAE8AI4ALABpAMIBRgAIByIAAgAFAFwA+gADAFAAkQBMBPAjKAA0Aw8AuQAPAHMAMADeAEQARgUgAFIA1gADAPgCPAN4ADgEvALECQwAtQTtA5ABxwBICCEABwC+ADoHNAgpAdYBDgPNALoAxwHUAAEADyf8CLAEKwIIDfoA6AMPJwEAsCL8CCUD3gASANwFCCCCAL0B"};
+// ---- Catch rate calculator (Gen 6/7). Mechanics as documented by Dragonfly Cave, "Gen VI/VII Capture Mechanics"
+// (dragonflycave.com/mechanics/gen-vi-vii-capturing), with its calculator's rounding to 1/4096 at each step:
+//   X = ((3M - 2H) * G * C * B / 3M) * S * O, capped at 255; Y = floor(65536 / (255/X)^(3/16)); 4 shake checks (rand < Y),
+//   critical capture CC = floor(min(255, X) * P / 6) / 256 with 1 shake check. Data: tools/build_catch.py.
+(function () {
+  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  let D = null;
+  const data = () => { if (!D) { D = {}; ['cr6', 'cr7', 'hp6', 'sp6', 'hp7', 'sp7', 'ty'].forEach(k => D[k] = b64(CATCH[k])); const w = b64(CATCH.wt); D.wt = i => w[2 * i] | (w[2 * i + 1] << 8); } return D; };
+  const NAME = sp => sp <= 721 ? DEX6.n[sp - 1] : CATCH.n7[sp - 722];
+  const ALL = () => { const l = DEX6.n.slice(); return l.concat(CATCH.n7); };
+  const findSp = q => { q = String(q || '').trim().toLowerCase(); if (!q) return 0; const l = ALL(), i = l.findIndex(n => n.toLowerCase() === q); return i + 1; };
+  const UB = sp => (sp >= 793 && sp <= 799) || (sp >= 803 && sp <= 806);
+  // catch rates that differ from the OR/AS and US/UM tables
+  const CATCH_OLD = { xy: { 382: 5, 383: 5, 483: 30, 484: 30, 643: 30, 644: 30, 384: 3 }, sm: { 799: 15, 794: 25, 797: 25, 796: 30, 795: 255, 798: 255, 800: 3 } };
+  const GAMES = [['xy', 'X / Y'], ['oras', 'Omega Ruby / Alpha Sapphire'], ['sm', 'Sun / Moon'], ['usum', 'Ultra Sun / Ultra Moon']];
+  const R4 = x => Math.round(x * 4096) / 4096, F4 = x => Math.floor(x * 4096) / 4096;
+  const DEXR = [['0-30', 0, 1229 / 4096], ['31-150', 0.5, 0.5], ['151-300', 1, 2867 / 4096], ['301-450', 1.5, 3277 / 4096], ['451-600', 2, 3686 / 4096], ['601+', 2.5, 1]];
+  const BALLS = [ // id, name, gen 6, gen 7
+    ['poke', 'Poké Ball', 1, 1], ['great', 'Great Ball', 1, 1], ['ultra', 'Ultra Ball', 1, 1], ['quick', 'Quick Ball', 1, 1], ['timer', 'Timer Ball', 1, 1],
+    ['dusk', 'Dusk Ball', 1, 1], ['net', 'Net Ball', 1, 1], ['dive', 'Dive Ball', 1, 1], ['repeat', 'Repeat Ball', 1, 1], ['nest', 'Nest Ball', 1, 1],
+    ['level', 'Level Ball', 0, 1], ['lure', 'Lure Ball', 0, 1], ['moon', 'Moon Ball', 0, 1], ['love', 'Love Ball', 0, 1], ['heavy', 'Heavy Ball', 0, 1], ['fast', 'Fast Ball', 0, 1],
+    ['beast', 'Beast Ball', 0, 1], ['master', 'Master Ball', 1, 1]];
+  const ST = { none: 1, slp: 2.5, frz: 2.5, par: 1.5, psn: 1.5, brn: 1.5 };
+  const KEY = 'rng-catch-v1', ld = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
+  const sv = o => { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(ld(), o))); } catch (e) {} };
+
+  // ball bonus B (null = not usable), and the catch rate C after the Heavy Ball; c = conditions
+  function ballBonus(id, c) {
+    const g7 = c.g7, sp = c.sp, ty = [data().ty[2 * (sp - 1)], data().ty[2 * (sp - 1) + 1]];
+    if (g7 && UB(sp) && id !== 'beast' && id !== 'master') return { b: 410 / 4096, note: 'Ultra Beasts: 0.1× for every ball but the Beast Ball' };
+    switch (id) {
+      case 'great': return { b: 1.5 };
+      case 'ultra': return { b: 2 };
+      case 'net': return ty.includes(10) || ty.includes(6) ? { b: g7 ? 3.5 : 3 } : { b: 1, off: 'Water or Bug types only' };
+      case 'nest': return c.lv < 30 ? { b: Math.max(1, (41 - c.lv) / 10) } : { b: 1, off: 'level 29 or lower only' };
+      case 'dive': return c.water ? { b: 3.5 } : { b: 1, off: 'on or in water only' };
+      case 'repeat': return c.caught ? { b: g7 ? 3.5 : 3 } : { b: 1, off: 'only if already caught' };
+      case 'timer': return { b: Math.min(4, 1 + (c.turn - 1) * 1229 / 4096), note: 'turn ' + c.turn };
+      case 'quick': return c.turn === 1 ? { b: 5 } : { b: 1, off: 'first turn only' };
+      case 'dusk': return c.dark ? { b: g7 ? 3 : 3.5 } : { b: 1, off: 'at night or in caves only' };
+      case 'fast': return data()[g7 ? 'sp7' : 'sp6'][sp - 1] >= 100 ? { b: 4 } : { b: 1, off: 'base Speed 100+ only' };
+      case 'level': { const y = c.yourLv; return Math.floor(y / 4) >= c.lv ? { b: 8 } : Math.floor(y / 2) >= c.lv ? { b: 4 } : y > c.lv ? { b: 2 } : { b: 1, off: 'your Pokémon’s level must be higher' }; }
+      case 'love': return c.love ? { b: 8 } : { b: 1, off: 'same species, opposite gender only' };
+      case 'lure': return c.fish ? { b: g7 ? 5 : 3 } : { b: 1, off: 'when fishing only' };
+      case 'moon': return [30, 33, 35, 39, 300, 517].includes(sp) ? { b: 4 } : { b: 1, off: 'Moon Stone Pokémon only' };
+      case 'beast': return UB(sp) ? { b: 5 } : { b: 410 / 4096, off: 'Ultra Beasts only (0.1× otherwise)' };
+      case 'heavy': return { b: 1, heavy: true };
+      case 'poke': return { b: 1, note: 'same as Premier, Luxury and Heal Ball' + (g7 ? ' and Friend Ball' : '') };
+      default: return { b: 1 };
+    }
+  }
+  function catchRate(c) { const D0 = data(); let cr = D0[c.g7 ? 'cr7' : 'cr6'][c.sp - 1]; const old = CATCH_OLD[c.game]; if (old && old[c.sp] != null) cr = old[c.sp]; return cr; }
+  // chance per ball for one max-HP value
+  function chance(c, B, cr, m) {
+    if (B.master) return { p: 1, crit: 0 };
+    const h = c.hp1 ? 1 : Math.max(1, Math.round(m * c.pct / 100)), dx = DEXR[c.dex];
+    const x = Math.min(255, F4(R4(F4(R4(R4((3 * m - 2 * h) * 1) * cr * B.b) / (3 * m)) * ST[c.status]) * c.opow));
+    const y = x <= 0 ? 0 : Math.floor(R4(65536 / R4(Math.pow(R4(255 / x), 3 / 16)))), q = Math.min(1, y / 65536);
+    const crit = Math.min(1, Math.floor(R4(R4(x * dx[1]) / 6)) / 256);
+    return { p: crit * q + (1 - crit) * Math.pow(q, 4), crit, x };
+  }
+  function results(c) {
+    const D0 = data(), base = D0[c.g7 ? 'hp7' : 'hp6'][c.sp - 1];
+    const ivs = c.hpiv >= 0 ? [c.hpiv] : Array.from({ length: 32 }, (_, i) => i);
+    const maxHp = iv => base === 1 ? 1 : Math.floor((2 * base + iv) * c.lv / 100 + c.lv + 10);
+    return BALLS.filter(bl => bl[c.g7 ? 3 : 2]).map(bl => {
+      const id = bl[0], B = id === 'master' ? { master: true, b: 0 } : ballBonus(id, c);
+      let cr = catchRate(c);
+      if (B.heavy) { const w = D0.wt(c.sp - 1); cr += w >= 3000 ? 30 : w >= 2000 ? 20 : w < 1000 ? -20 : 0; cr = Math.min(255, Math.max(c.game === 'usum' ? 1 : 0, cr)); B.note = (w / 10) + ' kg: catch rate ' + cr; }
+      let p = 0, crit = 0; for (const iv of ivs) { const r = chance(c, B, cr, maxHp(iv)); p += r.p; crit += r.crit; }
+      return { id, name: bl[1], p: p / ivs.length, crit: crit / ivs.length, b: B.b, off: B.off, note: B.note };
+    });
+  }
+  function ctx() { // game, species and level of the current search, if any
+    const g = $('game').value, kd = $('kind').value, o = { game: g === '6' ? 'oras' : 'usum' };
+    try {
+      if (g === '6' && kd === 'stat') { const it = curPoke(), v = $('sver').value; o.game = v === 'X' || v === 'Y' ? 'xy' : 'oras'; if (it && !it.bank) { o.sp = it.s; o.lv = it.lv; } }
+      else if (kd === 'horde') { const v = $('hver').value; o.game = v === 'x' || v === 'y' ? 'xy' : 'oras'; const hs = hordeSel(); if (hs) { o.sp = hs.sp[0]; o.lv = hs.lv; } }
+      else if (g === '7') { const v = kd === 'stat' ? $('s7ver').value : $('wver').value; o.game = /^u/.test(v) ? 'usum' : 'sm'; if (kd === 'stat') { const it = curP7(); if (it && it.s <= 807) { o.sp = it.s; o.lv = it.lv; } } }
+    } catch (e) {}
+    return o;
+  }
+  const opt = (v, t, sel) => '<option value="' + v + '"' + (sel ? ' selected' : '') + '>' + esc(t) + '</option>';
+  function openCatch() {
+    const st = ld(), cx = ctx(), game = cx.game || st.game || 'oras';
+    openP('<h2>Catch rate</h2><p class="d" style="margin:0 0 8px;font-size:.85rem">Chance to catch with each ball, per throw. Formula and ball values from Dragonfly Cave’s Gen VI/VII capture mechanics.</p>' +
+      '<label for="ccG">Game</label><select id="ccG">' + GAMES.map(x => opt(x[0], x[1], x[0] === game)).join('') + '</select>' +
+      '<div class="row"><div><label for="ccS">Pokémon</label><input id="ccS" list="ccSL" autocomplete="off" spellcheck="false" placeholder="e.g. Electrode" value="' + (cx.sp ? esc(NAME(cx.sp)) : '') + '"><datalist id="ccSL">' + ALL().map(n => '<option value="' + esc(n) + '">').join('') + '</datalist></div>' +
+      '<div><label for="ccL">Level</label><input id="ccL" inputmode="numeric" autocomplete="off" value="' + (cx.lv || 50) + '"></div></div>' +
+      '<div class="row"><div><label for="ccH">HP left</label><select id="ccH">' + [[100, 'Full'], [75, 'About ¾'], [50, 'About half'], [25, 'About ¼'], [10, 'Red (about 10%)'], [-1, '1 HP (False Swipe)']].map(x => opt(x[0], x[1], x[0] === 100)).join('') + '</select></div>' +
+      '<div><label for="ccSt">Status</label><select id="ccSt">' + [['none', 'None'], ['slp', 'Asleep'], ['frz', 'Frozen'], ['par', 'Paralyzed'], ['psn', 'Poisoned'], ['brn', 'Burned']].map(x => opt(x[0], x[1])).join('') + '</select></div></div>' +
+      '<div class="row"><div><label for="ccT">Turn</label><input id="ccT" inputmode="numeric" autocomplete="off" value="1"></div><div><label for="ccIV">HP IV (if known)</label><input id="ccIV" inputmode="numeric" autocomplete="off" placeholder="any"></div></div>' +
+      '<label class="chk"><input type="checkbox" id="ccDark">Night or in a cave (Dusk Ball)</label><label class="chk"><input type="checkbox" id="ccWater">On or in water (Dive Ball)</label>' +
+      '<label class="chk"><input type="checkbox" id="ccCaught">Already caught this species (Repeat Ball)</label>' +
+      '<div id="cc7"><label class="chk"><input type="checkbox" id="ccFish">Fishing (Lure Ball)</label><label class="chk"><input type="checkbox" id="ccLove">Same species, opposite gender to yours (Love Ball)</label>' +
+      '<label for="ccY">Your Pokémon’s level (Level Ball)</label><input id="ccY" inputmode="numeric" autocomplete="off" value="' + (st.yourLv || 50) + '"></div>' +
+      '<div class="row"><div><label for="ccDex">Species caught (Pokédex)</label><select id="ccDex">' + DEXR.map((x, i) => opt(i, x[0], i === (st.dex != null ? st.dex : 2))).join('') + '</select></div>' +
+      '<div><label for="ccO" id="ccOL">Capture Power</label><select id="ccO"></select></div></div><small class="hint">Pokédex count sets the chance of a critical capture (none at 30 or fewer).</small>' +
+      '<div id="ccOut"></div>');
+    const fillO = () => { const g7 = /sm|usum/.test($('ccG').value), keep = st.opow || 1;
+      $('ccOL').textContent = g7 ? 'Roto Catch' : 'Capture Power (O-Power)';
+      $('ccO').innerHTML = g7 ? opt(1, 'Off', keep !== 2.5) + opt(2.5, 'On (2.5×)', keep === 2.5) : [[1, 'None'], [1.5, 'Lv. 1 (1.5×)'], [2, 'Lv. 2 (2×)'], [2.5, 'Lv. 3, S or MAX (2.5×)']].map(x => opt(x[0], x[1], x[0] === keep)).join('');
+      $('cc7').style.display = g7 ? '' : 'none'; };
+    fillO();
+    const calc = () => {
+      const out = $('ccOut'), sp = findSp($('ccS').value), lv = parseInt($('ccL').value, 10), game = $('ccG').value, g7 = game === 'sm' || game === 'usum';
+      const say = t => { out.innerHTML = '<p class="d" style="font-size:.9rem;margin:10px 0">' + t + '</p>'; };
+      if (!sp) return say('Pick the Pokémon (type its name and choose it from the list).');
+      if (!g7 && sp > 721) return say(esc(NAME(sp)) + ' isn’t in Gen 6. Pick a Gen 7 game.');
+      if (game === 'sm' && sp >= 803 && sp <= 807) return say(esc(NAME(sp)) + ' is only in Ultra Sun / Ultra Moon.');
+      if (!(lv >= 1 && lv <= 100)) return say('Enter the level (1 to 100).');
+      const iv = parseInt($('ccIV').value, 10), turn = Math.max(1, parseInt($('ccT').value, 10) || 1), hp = +$('ccH').value;
+      const c = { game, g7, sp, lv, pct: hp < 0 ? 100 : hp, hp1: hp < 0, status: $('ccSt').value, turn, hpiv: iv >= 0 && iv <= 31 ? iv : -1,
+        dark: $('ccDark').checked, water: $('ccWater').checked, caught: $('ccCaught').checked, fish: $('ccFish').checked, love: $('ccLove').checked,
+        yourLv: Math.max(1, Math.min(100, parseInt($('ccY').value, 10) || 1)), dex: +$('ccDex').value, opow: +$('ccO').value || 1 };
+      sv({ game, dex: c.dex, opow: c.opow, yourLv: c.yourLv });
+      const rs = results(c).sort((a, b) => (b.p - a.p) || (a.off ? 1 : 0) - (b.off ? 1 : 0));
+      const pct = p => p >= 1 ? '100%' : p >= 0.9995 ? '>99.9%' : (p * 100).toFixed(p < 0.01 ? 2 : 1) + '%';
+      const need = p => p >= 1 ? '1 ball' : p <= 0 ? 'can’t be caught' : (n => n + ' ball' + (n === 1 ? '' : 's') + ' for 90%')(Math.ceil(Math.log(0.1) / Math.log(1 - p)));
+      const cr = catchRate(c);
+      out.innerHTML = '<p class="d" style="font-size:.85rem;margin:10px 0 4px">' + esc(NAME(sp)) + ' · catch rate ' + cr + (c.hpiv < 0 ? ' · averaged over HP IVs 0–31' : '') + '</p>' +
+        rs.map(r => '<div class="ccr' + (r.off ? ' off' : '') + '"><div><b>' + esc(r.name) + '</b>' + (r.b && r.id !== 'master' && r.id !== 'poke' ? ' <span class="d">' + (Math.round(r.b * 100) / 100) + '×</span>' : '') +
+          '<small>' + esc(r.off || r.note || (r.crit > 0.0005 ? 'critical capture ' + pct(r.crit) : '')) + '</small></div><div class="ccp"><b>' + pct(r.p) + '</b><small>' + need(r.p) + '</small></div></div>').join('') +
+        '<p class="d" style="font-size:.78rem;margin-top:8px">On the first route with wild Pokémon (Route 2 in X/Y, Route 101 in OR/AS, Route 1 before the festival in Sun/Moon and Ultra Sun/Ultra Moon) every ball catches. Not included: the unknown terrain modifier from the mechanics page.</p>';
+    };
+    pBody.querySelectorAll('input,select').forEach(el => { el.addEventListener('input', calc); el.addEventListener('change', calc); });
+    $('ccG').addEventListener('change', fillO);
+    calc();
+  }
+  window.openCatch = openCatch; window.catchResults = results;
+  const fm = $('fabm'); if (fm) { const b = document.createElement('button'); b.type = 'button'; b.id = 'ccB'; b.textContent = 'Catch rate'; b.onclick = () => openCatch(); fm.appendChild(b); }
 })();
 </script>
 </body>
