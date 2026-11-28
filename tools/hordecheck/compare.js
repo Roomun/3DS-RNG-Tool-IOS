@@ -14,6 +14,7 @@ for (const [g, gm, alt] of [['x', 'xy', false], ['y', 'xy', true], ['or', 'oras'
     bad++; const cand = theirs.filter((t, k) => !used.has(k) && t.loc === m.loc);
     console.log('DIFF', g, m.name, '\n   app  :', m.sp.map(nm).join(','), '\n   PKHeX:', cand.map(t => t.sp.map(nm).join(',')).join(' || ') || 'no horde area here');
   }
-  theirs.forEach((t, k) => { if (!used.has(k) && !mine.some(m => m.loc === t.loc)) { bad++; console.log('MISSING in app', g, 'location', t.loc, t.sp.map(nm).join(',')); } });
+  // v65: report every PKHeX table nothing in the app matched, also at locations the app has (missed a 2nd Victory Road table before)
+  theirs.forEach((t, k) => { if (!used.has(k)) { bad++; console.log('MISSING in app', g, 'location', t.loc, t.sp.map(nm).join(',')); } });
 }
 console.log('differences:', bad);

@@ -16,6 +16,10 @@ def table(name, cls):
         out.append([loc, idx, name, sp, lv])
     return out
 d = {'xy': table('Horde_XY', 'HordeArea_XY'), 'oras': table('Horde_ORAS', 'HordeArea_ORAS')}
+# v65: horde tables the original tool lacks. Both are in the games' own encounter data (PKHeX, tools/hordecheck) and match
+# Serebii's room lists: X/Y Victory Road rooms 2 and 3 (Graveler instead of Floatzel), OR/AS Meteor Falls Zubat-only at Lv 20.
+d['xy'].append([104, 2, 'Victory Road', [74, 75, 108], 28])
+d['oras'].append([272, 3, 'Meteor Falls', [41, 41, 41], 20])
 # species in the Undiscovered egg group (0x0F): 3 perfect IVs in the wild (Wild6.Markslots; ORAS exempts baby Pokémon)
 P = open('reference/personal_ao', 'rb').read()
 alts = [312, 311, 336, 335, 246, 309, 302, 88, 270, 29, 241, 703, 185, 631, 263, 74, 333]

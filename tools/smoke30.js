@@ -46,6 +46,12 @@ const cards = p => p.evaluate(() => [...document.querySelectorAll('#hlist .htb')
     return [hordeSpecies('xy', true, a('xy', 54), 0).indexOf(29), hordeSpecies('xy', false, a('xy', 54), 0).indexOf(29), hordeSpecies('xy', true, a('xy', 62), 2).indexOf(241), hordeSpecies('oras', false, a('oras', 222), 2).indexOf(311)]; });
   ok(JSON.stringify(pv) === '[1,4,3,3]', 'per-version mixed positions ' + JSON.stringify(pv));
   ok(await p.evaluate(() => [...document.querySelectorAll('#hlist .htb')].every(b => b.querySelector('img'))), 'horde cards have sprites');
+  // v65: tables from the games' data the original tool lacked, and sub-area names
+  const ar = async (v, txt) => { await set(p, 'hver', v); return p.evaluate(t => [...harea.options].filter(o => o.text.includes(t)).map(o => o.text), txt); };
+  let vr = await ar('x', 'Victory Road'); ok(vr.length === 2 && vr.some(t => /rooms 2 and 3/.test(t)) && vr.some(t => /rooms 1 and 4/.test(t)), 'X Victory Road: two tables, ' + vr.join(' / '));
+  await set(p, 'harea', '104:2'); ok(/Graveler ×5/.test((await cards(p))[1]), '  rooms 2 and 3: Graveler horde');
+  let mf = await ar('or', 'Meteor Falls'); ok(mf.length === 3, 'OR Meteor Falls: three tables, ' + mf.join(' / '));
+  let r104 = await ar('or', 'Route 104'); ok(r104.some(t => /North/.test(t)) && r104.some(t => /South/.test(t)), 'Route 104 North / South: ' + r104.join(' / '));
   ok(!errs.length, 'no page errors ' + errs);
   await b.close(); console.log('FAILS', fails); process.exit(fails ? 1 : 0);
 })();
