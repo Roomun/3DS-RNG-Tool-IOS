@@ -1,4 +1,4 @@
-// Runs the original tool's Gen 6 generators on one test case (JSON on stdin) and prints every frame's result as JSON,
+// Runs the original tool's Gen 6 generators (and Gen 7 wild: honey, UB/QR, ambush with trigger) on one test case (JSON on stdin) and prints every frame's result as JSON,
 // for tools/gen6ref/compare.js. Setup mirrors MainForm.getsetting / Search6_* (RNGPool buffer, delay, igenerator).
 using System;
 using System.Linq;
@@ -121,6 +121,46 @@ public static class P
             RNGPool.TinySynced = B(c, "assume");
             RNGPool.CreateBuffer(rng, 150 + 400 + (RNGPool.Considerdelay ? delay : 0));
             for (int i = min; i <= max; i++, RNGPool.AddNext(rng)) outp.Add(Row(i, RNGPool.Generate6()));
+        }
+        else if (kind == "wild7")
+        {
+            // as MainForm.getsetting / getWildSetting (honey, UB/QR via honey, ambush "misc" with trigger) + Search7_Normal
+            int models = I(c, "models"), dly = I(c, "delay");
+            var sf = new SFMT(seed);
+            for (int i = 0; i < min; i++) sf.Next();
+            var status = new ModelStatus((byte)models, sf); var stmp = new ModelStatus((byte)models, sf);
+            status.raining = stmp.raining = B(c, "rain");
+            var w = new Wild7 { Synchro_Stat = (byte)I(c, "syncNat", 255), TSV = I(c, "tsv"), TRV = (byte)I(c, "trv"), ShinyCharm = B(c, "charm"),
+                Levelmin = (byte)I(c, "lmin"), Levelmax = (byte)I(c, "lmax"), SpecialEnctr = (byte)I(c, "rate"), UB = B(c, "ub"), CompoundEye = I(c, "lead") == 4,
+                SpecForm = A(c, "spec"), SpecialLevel = (byte)I(c, "slvl") };
+            switch (I(c, "lead")) { case 2: w.CuteCharmGender = 1; break; case 3: w.CuteCharmGender = 2; break; case 5: w.ModifiedLevel = 101; break;
+                case 6: w.Static = true; break; case 7: w.Magnet = true; break; case 8: w.Flute = 1; break; case 9: w.Flute = -1; break; }
+            RNGPool.modelnumber = (byte)models; RNGPool.DelayTime = dly / 2 + 2; RNGPool.raining = B(c, "rain");
+            RNGPool.PreHoneyCorrection = I(c, "corr"); RNGPool.HoneyDelay = B(c, "ultra") ? 63 : 93; RNGPool.ultrawild = B(c, "ultra");
+            if (B(c, "misc")) { RNGPool.DelayType = (byte)(I(c, "trig") > 0 ? I(c, "trig") : I(c, "d1")); RNGPool.WildCry = B(c, "cry"); w.DelayType = (byte)I(c, "d2"); w.DelayTime = I(c, "delay2") / 2; }
+            else RNGPool.DelayType = 0;
+            w.Markslots();
+            w.SlotSplitter = A(c, "slots").Select(x => (byte)x).ToArray();
+            RNGPool.igenerator = w;
+            int bs = 150 + models * 500 + (RNGPool.Considerdelay ? models * RNGPool.DelayTime : 0);
+            RNGPool.CreateBuffer(sf, bs);
+            for (int i = min; i <= max;)
+            {
+                int fa;
+                do fa = status.NextState(); while (fa == 0);
+                do
+                {
+                    RNGPool.CopyStatus(stmp);
+                    var r = (ResultW7)RNGPool.Generate7();
+                    RNGPool.AddNext(sf);
+                    fa--; i++;
+                    if (i > max + 1) continue;
+                    outp.Add(new { frame = i - 1, gender = (int)r.Gender, nature = (int)r.Nature, ability = (int)r.Ability, iv = r.IVs, ec = r.EC, pid = r.PID, shiny = r.Shiny, sync = r.Synchronize,
+                        slot = (int)r.Slot, level = (int)r.Level, forme = (int)r.Forme, item = (int)r.Item, special = r.IsSpecial });
+                }
+                while (fa > 0);
+                status.CopyTo(stmp);
+            }
         }
         Console.WriteLine(JsonSerializer.Serialize(new { template = tmpl, rows = outp }));
     }

@@ -92,6 +92,10 @@ const set = (p, id, v) => p.evaluate(([id, v]) => { const e = document.getElemen
   t = await at(902); if (t.err) console.log('capture:', t.err); await open(900); out = await fill(t);
   ok(/Frame 902/.test(out) && /2 frames late/.test(out), 'Gen 7 fishing: +2 found');
   await p.tap('#pClose'); await p.waitForTimeout(500);
+  // v71: every fishing species has a sprite (Gen 7 icons added to PS6)
+  await set(p, 'from', '418'); await set(p, 'to', '700'); await p.evaluate(() => run()); await p.waitForTimeout(1000);
+  ok(await p.evaluate(() => { const cs = [...document.querySelectorAll('#out .card')]; return cs.length > 5 && cs.every(c => c.querySelector('img.spr')); }), 'Gen 7 fishing cards all show a sprite');
+  ok(await p.evaluate(() => { const ok = []; for (const t of ['sm', 'us']) { XD.fish[t].forEach(a => a[9].forEach(c => ok.push(!c || !!(PS[c] || PS6[c])))); for (const k of ['ub', 'scan']) SP.spec[t][k].forEach(x => ok.push(!!(PS[x[0]] || PS6[x[0]]))); } return ok.every(Boolean) && !!PS6[739]; }), 'sprites for every fishing, Ultra Beast, Island Scan species and Crabrawler');
   // ---------- Gen 7 eggs ----------
   await set(p, 'kind', 'egg'); await set(p, 'seed', '11111111,22222222,33333333,44444444'); await set(p, 'mode', 'frame'); await set(p, 'charm', false); await set(p, 'mm', false);
   t = await at(48); await open(50); out = await fill(t);
