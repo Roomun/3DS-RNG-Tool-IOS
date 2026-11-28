@@ -404,7 +404,7 @@ html{scroll-behavior:smooth}
 </div>
 <div class="row">
 <div id="fromBox"><label for="from">First frame</label><input id="from" type="number" inputmode="numeric" min="0" value="0"></div>
-<div><label for="to" id="toL">Eggs to list</label><input id="to" type="number" inputmode="numeric" min="0" value="100"></div>
+<div><label for="to" id="toL">Eggs to list</label><input id="to" type="number" inputmode="numeric" min="0" value="10000"></div>
 </div>
 <label class="chk"><input id="ext" type="checkbox" checked>Keep searching past the last frame until a match is found</label>
 </details>
@@ -1154,7 +1154,19 @@ $('game').onchange = () => { const kc = fillKinds(); $('seed').value = ''; syncU
 $('kind').onchange = () => { const kd = $('kind').value, w = kd === 'wild' || kd === 'sos' || kd === 'fish7' || kd === 'spec7'; $('seed').value = ''; $('from').value = kd === 'id' ? idStart() : w ? startFrame() : (kd === 'stat' && $('game').value === '7') ? start7() : 0; if (kd === 'dex' || kd === 'horde' || kd === 'w6') $('game').value = '6';
   if (kd === 'sos' || kd === 'fish7' || kd === 'spec7') $('game').value = '7';
   if (kd === 'wild' && +$('wdelay').value < 0) $('wdelay').value = 0;
-  if (w) { fillAreas(); fillTargets(); if (subk() === 'ub' || subk() === 'scan') applyTarget(); else applyArea(); $('from').value = startFrame(); syncSp(); } $('to').value = kd === 'egg' ? 100 : 1000; syncUi(); };
+  if (w) { fillAreas(); fillTargets(); if (subk() === 'ub' || subk() === 'scan') applyTarget(); else applyArea(); $('from').value = startFrame(); syncSp(); } $('to').value = eggsMode() ? 100 : (parseInt($('from').value, 10) || 0) + 10000; syncUi(); };
+// v60: the last frame defaults to first frame + 10,000 and follows the first frame, also when the app sets it (start frames,
+// versions, scan). A last frame the user typed is kept unless it falls at or below the first frame.
+function eggsMode() { return $('kind').value === 'egg' && $('game').value === '7' && $('mode').value === 'eggs'; }
+let lastFrom = parseInt($('from').value, 10) || 0;
+function syncTo() {
+  const f = parseInt($('from').value, 10) || 0, t = parseInt($('to').value, 10);
+  if (!eggsMode() && (isNaN(t) || t <= f || [10000, 9999, 1000, 99999].includes(t - lastFrom))) $('to').value = f + 10000;
+  lastFrom = f;
+}
+(function () { const el = $('from'), d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  Object.defineProperty(el, 'value', { configurable: true, get() { return d.get.call(this); }, set(v) { d.set.call(this, v); syncTo(); } });
+  el.addEventListener('input', syncTo); })();
 $('wver').onchange = () => { fillAreas(); fillTargets(); applyArea(); $('from').value = startFrame(); };
 $('wtime').onchange = () => { if (isSos()) fillSos(); renderSlots(); }; $('ospec').onchange = $('oweather').onchange = renderSlots; $('sptype').onchange = () => { fillAreas(); fillTargets(); if (subk() === 'ub' || subk() === 'scan') applyTarget(); else applyArea(); syncSp(); }; $('sptarget').onchange = applyTarget; $('fbub').onchange = () => { applyArea(); }; $('wslot').onchange = renderSlots; $('warea').onchange = applyArea;
 $('npc').oninput = $('s7npc').oninput = syncUi;
@@ -1162,7 +1174,7 @@ $('charm').onchange = $('mm').onchange = $('acc').onchange = syncDelay;
 $('ratio').onchange = () => { $('md').checked = $('fd').checked = false; syncUi(); };
 $('md').onchange = () => { if ($('md').checked) $('fd').checked = false; syncUi(); };
 $('fd').onchange = () => { if ($('fd').checked) $('md').checked = false; syncUi(); };
-$('nido').onchange = $('mode').onchange = syncUi; $('dunown').onchange = () => { $('dratio').disabled = $('dunown').checked; };
+$('nido').onchange = syncUi; $('mode').onchange = () => { $('to').value = eggsMode() ? 100 : (parseInt($('from').value, 10) || 0) + 10000; syncUi(); }; $('dunown').onchange = () => { $('dratio').disabled = $('dunown').checked; };
 syncUi();
 
 // Keep widening the range (x4 each round) until something matches. The span is capped for memory,
@@ -1175,7 +1187,7 @@ function setBusy(b) { $('go').disabled = b; $('go').textContent = b ? 'Searching
 async function widen(fn, max, spanCap, unit, on, min) {
   const BUDGET = 20000, t0 = performance.now(); nextFrom = null; max = Math.min(max, min + spanCap);
   let hi = max, tr = performance.now(); let res = fn(hi); tr = performance.now() - tr;
-  if (!on || res.length) return { res, note: '', unit };
+  if (!on || res.length) return (lastScan = { res, note: '', unit, hi });
   const cap = min + spanCap; let note = '';
   while (!res.length && hi < cap) {
     if (cancelReq) { note = 'Search cancelled at ' + unit + ' ' + hi + '.'; break; }
@@ -1190,17 +1202,26 @@ async function widen(fn, max, spanCap, unit, on, min) {
       nh = Math.floor(min + ns - 1);
     }
     hi = nh; tr = performance.now(); res = fn(hi); tr = performance.now() - tr;
-    if (res.length) return { res, note: 'Nothing up to ' + unit + ' ' + max + ', so the search went on to ' + unit + ' ' + hi + ' and found the earliest matches.', unit };
+    if (res.length) return (lastScan = { res, note: 'Nothing up to ' + unit + ' ' + max + ', so the search went on to ' + unit + ' ' + hi + ' and found the earliest matches.', unit, hi });
   }
   if (!note) note = 'No match up to ' + unit + ' ' + hi + (hi >= cap ? ' (the search limit for one go).' : '.');
   if (unit === 'frame') nextFrom = hi + 1;
-  return { res, note, unit };
+  return (lastScan = { res, note, unit, hi });
 }
+// v60: after every frame search, a button for the next 10,000 frames. It starts right after what was searched; when the list
+// stopped at its 150 results, right after the last result (hordes: that frame again, it may have more positions), so nothing is skipped.
+let lastScan = null;
+const STEP = 10000;
 function furtherBtn() {
   const box = $('furtherBox'); box.innerHTML = '';
-  if (nextFrom === null) return;
-  const n = nextFrom; box.innerHTML = '<button class="go" id="further" type="button">Search further (from frame ' + n + ')</button>';
-  $('further').onclick = () => { $('from').value = n; $('to').value = n + 99999; save(); $('go').click(); };
+  const ls = lastScan; if (!ls || ls.unit !== 'frame') return;
+  const capped = ls.res.length >= 150, fs = ls.res.map(e => +e.frame).filter(x => isFinite(x) && x >= 0);
+  const n = capped && fs.length ? Math.max.apply(null, fs) + ($('kind').value === 'horde' ? 0 : 1) : ls.hi + 1;
+  if (!isFinite(n)) return;
+  const fmt = x => x.toLocaleString('en-US');
+  box.innerHTML = '<button class="go" id="further" type="button">Next 10,000 frames (' + fmt(n) + ' – ' + fmt(n + STEP - 1) + ')</button>' +
+    (capped ? '<small class="hint">This list stopped at 150 results, so the next search starts right after the last one.</small>' : '');
+  $('further').onclick = () => { $('from').value = n; $('to').value = n + STEP - 1; save(); $('go').click(); };
 }
 const extOn = () => $('ext').checked;
 
@@ -2297,6 +2318,7 @@ try {
   if (d) fields.forEach(el => { const k = fid(el); if (k in d) { if (el.id === 'kind') fillKinds(); if (el.id === 'harea') fillHAreas(); if (el.type === 'checkbox') el.checked = !!d[k]; else el.value = d[k]; } });
 } catch (e) {}
 syncUi(); syncW6(); renderHordes();
+if (eggsMode() && +$('to').value > 500) $('to').value = 100; // "Eggs to list" in Gen 7 egg mode, not frames
 fillAreas(); renderSlots(); fillStat(true); fill7(true); info7();
 document.addEventListener('input', save); document.addEventListener('change', save);
 const PK = 'eggrng-profiles-v1', PF = ['game', 'kind', 'wver', 'tid', 'sid', 'tsv', 'trv', 'charm', 'seed', 'key0', 'key1'];
@@ -2540,7 +2562,7 @@ function showScanResult(r, url) {
     if (/^[0-9A-F]{1,8}$/.test(sd)) { if ($('kind').value === 'egg' && $('game').value === '7') { if (eg && parseSeed(eg)) { $('seed').value = eg; done.push('egg seed'); } } else { $('seed').value = sd; done.push('seed'); } }
     else if (sd) { $('scS').textContent = 'The seed must be 1 to 8 hex digits (0-9, A-F).'; return; }
     if (eg && !done.includes('egg seed') && parseSeed(eg) && $('kind').value === 'egg' && $('game').value === '7') { $('seed').value = eg; done.push('egg seed'); }
-    if (/^\d+$/.test(fr)) { const n = +fr; $('from').value = n; if (+$('to').value < n) $('to').value = n + 1000; done.push('first frame'); }
+    if (/^\d+$/.test(fr)) { const n = +fr; $('from').value = n; if (+$('to').value < n) $('to').value = n + 10000; done.push('first frame'); }
     [['scTid', 'tid'], ['scSid', 'sid'], ['scTsv', 'tsv']].forEach(a => { const t = $(a[0]).value.trim(); if (/^\d+$/.test(t)) { $(a[1]).value = t; done.push(a[1].toUpperCase()); } });
     if ($('tid').value !== '' && $('sid').value !== '') tidsid();
     document.dispatchEvent(new Event('change'));
