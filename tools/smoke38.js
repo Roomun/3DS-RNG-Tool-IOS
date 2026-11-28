@@ -18,7 +18,7 @@ let fails = 0; const ok = (c, m) => { console.log(c ? 'OK  ' : 'FAIL', m); fails
   const dl = p.waitForEvent('download', { timeout: 4000 }).catch(() => null); await p.tap('#bkSave'); const d = await dl;
   let file = null; if (d) { file = path.join(os.tmpdir(), 'rng-bk-' + Date.now() + '.json'); await d.saveAs(file); }
   const saved = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
-  ok(saved && saved.app === 'gen67-rng-tool' && saved.version === 'v67' && saved.data['rng-targets-v1'] && saved.data['eggrng-profiles-v1'], 'Save backup downloads ' + (d && d.suggestedFilename()) + ' with profiles and targets');
+  ok(saved && saved.app === 'gen67-rng-tool' && saved.version === 'v68' && saved.data['rng-targets-v1'] && saved.data['eggrng-profiles-v1'], 'Save backup downloads ' + (d && d.suggestedFilename()) + ' with profiles and targets');
   const txt = await p.evaluate(() => JSON.stringify(rngBackup.collect()));
   // wipe, then restore by pasting
   await p.evaluate(() => { pClose.click(); localStorage.clear(); }); await p.reload(); await p.waitForTimeout(500);
@@ -39,6 +39,14 @@ let fails = 0; const ok = (c, m) => { console.log(c ? 'OK  ' : 'FAIL', m); fails
   await c.grantPermissions(['clipboard-read', 'clipboard-write']); await openSet(); await p.tap('#bkCopy'); await p.waitForTimeout(200);
   const clip = await p.evaluate(() => navigator.clipboard.readText().catch(() => ''));
   ok(/gen67-rng-tool/.test(clip) && /Backup copied/.test(await p.evaluate(() => bkS.textContent)), 'Copy as text puts the backup on the clipboard');
+  // inside claude.ai: Save goes through the downloads capability (mocked here)
+  const c2 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await c2.addInitScript(() => { window.__saved = null; window.claude = { use: async n => n === 'downloads' ? { save: async r => { window.__saved = r; return { status: 'saved' }; } } : null }; });
+  const p2 = await c2.newPage(); await p2.goto(URL); await p2.waitForTimeout(500);
+  await p2.tap('#toolFab'); await p2.waitForTimeout(500); await p2.tap('#setB'); await p2.waitForTimeout(400); await p2.evaluate(() => bkSave.scrollIntoView({ block: 'center' }));
+  await p2.tap('#bkSave'); await p2.waitForTimeout(300);
+  ok(await p2.evaluate(() => window.__saved && /^rng-backup-.*\.json$/.test(window.__saved.filename) && /gen67-rng-tool/.test(window.__saved.data) && /Backup saved/.test(bkS.textContent)), 'in claude.ai: Save uses the downloads capability');
+  await c2.close();
   if (file) fs.unlinkSync(file);
   ok(!errs.length, 'no page errors ' + errs);
   await b.close(); console.log('FAILS', fails); process.exit(fails ? 1 : 0);
