@@ -16,7 +16,7 @@ Storage keys: eggrng-v1, eggrng-profiles-v1, rng-layout-v1, rng-settings-v1, rng
 - Short, mobile-friendly replies; be honest about what is untested (nothing has been tested on a real iPhone or against a real 3DS).
 - No timer feature, no manual Gen 6 timeline.
 - Before shipping: `node --check` on each extracted script, then the headless Playwright smoke tests `node tools/smoke27.js` … `smoke38.js`, also with `IOS=1`. (The older tools/smoke10-26.py need Python Playwright and old artifact paths; not run since v46.)
-- Gen 6 egg and horde code was reviewed line by line against the C# source (Egg6.cs, Wild6.Generate_Horde, RNGPool.Generate6/GenerateHorde6, delays 16/0 egg and 174 horde) in v49: same draw order and frame/delay mapping. Not run against the original binary.
+- Gen 6 engine checked against the original C# engine compiled with .NET 8 (tools/gen6ref, v69): eggs, every horde table, all 246 stationary/gift entries, DexNav and Gen 6 wild match frame by frame (852 cases, 108,756 Pokémon). That found and fixed 14 stationary entries with incomplete data (fixed IVs of trades/Beldum/Lapras/Lucario, Lapras/Lucario as gifts with delays 18/20, Lucario lock/gender, Cosplay Pikachu IV3) and the no-Sync rule for non-syncable gifts (`it.nosync`). Rerun after engine or data changes.
 - Engine verification: tools/ref7.js is an independent BigInt reference built from the C# source; tools/verify7*.py compare it with the page (Gen 7 wild, UB, scan, ambush, Crabrawler, fishing, leads, shiny lock all matched). Not verified: Minior forme draw.
 
 ## Menu dropdown and haptics (v47, v52)

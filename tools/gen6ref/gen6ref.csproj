@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the original 3DS RNG Tool's Gen 6 engine (MIT, github.com/wwwwwwzx/3DSRNGTool) into a console program that prints
+       results as JSON, to compare with the page (tools/gen6ref/compare.js). Point OrigSrc at a clone's 3DSRNGTool folder. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);CS0162;CS0168;CS0219;CS0414;CS0649;CS0169;CS8632;CA1416</NoWarn>
+    <OrigSrc Condition="'$(OrigSrc)' == ''">../../../orig/3DSRNGTool</OrigSrc>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(OrigSrc)/RNG/*.cs" />
+    <Compile Include="$(OrigSrc)/Core/*.cs" />
+    <Compile Include="$(OrigSrc)/Gen6/*.cs" />
+    <Compile Include="$(OrigSrc)/Gen6/Gen6Encounter/*.cs" />
+    <Compile Include="$(OrigSrc)/Gen6/Results/*.cs" />
+    <Compile Include="$(OrigSrc)/Pokemon/*.cs" />
+    <Compile Include="$(OrigSrc)/Util/FuncUtil.cs" />
+    <Compile Include="$(OrigSrc)/Gen7/**/*.cs" />
+    <Compile Include="$(OrigSrc)/Controls/Frame_Tiny.cs" />
+    <Compile Include="*.cs" />
+  </ItemGroup>
+</Project>
