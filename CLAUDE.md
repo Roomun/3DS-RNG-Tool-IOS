@@ -31,7 +31,7 @@ Storage keys: eggrng-v1, eggrng-profiles-v1, rng-layout-v1, rng-settings-v1, rng
 ## Results UI (v66)
 - Step 3 opens the Filters details; `#sumBar` shows active filters as `.fchip` chips (IVs as "HP 20+" / "Spe = 31").
 - Hordes: one card per frame (`.hcard`) with a `.hrow` per matching position (position badge, mixed species named, 🎯 `.ccb`); Missed? passes the position only when one row matches.
-- Compact list: `#sumView` toggles `#out.compact` (CSS only: hides `.stats ~ .meta`, `.btns`, `.ctl`, sprites, row EC lines; tap a card to `.open` it), saved in `rng-view-v1`.
+- Compact list: `#sumView` toggles `#out.compact` (CSS only: hides `.stats ~ .meta`, `.btns`, `.ctl`, sprites, row EC lines; tap a card to `.open` it), saved in `rng-view-v1`. Owner confirmed compact view works on their iPhone (v73).
 - `.ccb` buttons (horde rows, Gen 6/7 stationary cards) call `openCatch({sp, lv, hpiv, game})`, so the catch rate uses that Pokémon's HP IV instead of averaging. Test `node tools/smoke37.js`.
 
 ## Backup / restore (v67)
