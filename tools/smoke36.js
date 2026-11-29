@@ -49,6 +49,7 @@ function ref(m, h, C, B, S, O, P) {
   await set(p, 'ccS', 'Electrode'); await set(p, 'ccL', '40'); await p.waitForTimeout(100);
   const rows = await p.evaluate(() => [...document.querySelectorAll('#ccOut .ccr')].map(r => [r.querySelector('b').textContent, parseFloat(r.querySelector('.ccp b').textContent)]));
   ok(rows.length >= 10 && rows.every((x, i) => i === 0 || rows[i - 1][1] >= x[1] || isNaN(x[1])) && rows[0][0] === 'Master Ball', 'menu: ' + rows.length + ' balls, best first (' + rows.slice(0, 3).map(x => x[0] + ' ' + x[1] + '%').join(', ') + ')');
+  ok(await p.evaluate(() => { const r = [...document.querySelectorAll('#ccOut .ccr')]; return r.length > 10 && r.every(x => { const i = x.querySelector('img.bi'); return i && i.naturalWidth === 20 && i.getBoundingClientRect().width === 40; }); }), 'every ball row has its 20 px icon shown at 2x');
   // v73: HP bar (tap / drag), % field and the 1 HP box
   const second = () => p.evaluate(() => parseFloat(document.querySelectorAll('#ccOut .ccr')[1].querySelector('.ccp b').textContent));
   const bar = () => p.evaluate(() => [+ccH.value, ccFill.className, Math.round(parseFloat(ccFill.style.width) * 48 / 100), ccBar.getAttribute('aria-valuenow'), ccH1.checked]);
