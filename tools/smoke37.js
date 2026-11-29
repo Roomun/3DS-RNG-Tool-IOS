@@ -35,8 +35,40 @@ const set = (p, id, v) => p.evaluate(([id, v]) => { const e = document.getElemen
   const h1 = await p.evaluate(() => document.querySelector('#out .card').getBoundingClientRect().height);
   ok(await p.evaluate(() => out.classList.contains('compact') && sumView.textContent === '▦ Cards') && h1 < h0 * 0.7, 'compact: card ' + Math.round(h0) + ' → ' + Math.round(h1) + ' px');
   ok(await p.evaluate(() => getComputedStyle(document.querySelector('#out .card .btns')).display === 'none' && getComputedStyle(document.querySelector('#out .card .hrow .meta')).display === 'none'), 'compact hides EC lines and buttons');
-  await p.evaluate(() => document.querySelector('#out .card .top').scrollIntoView({ block: 'center' })); await p.tap('#out .card .top'); await p.waitForTimeout(150);
-  ok(await p.evaluate(() => document.querySelector('#out .card').classList.contains('open') && getComputedStyle(document.querySelector('#out .card .btns')).display !== 'none'), 'tapping a compact card opens it');
+  // v74: tapping a compact card pops it up in full over the dimmed list
+  await p.evaluate(() => document.querySelectorAll('#out .card')[1].scrollIntoView({ block: 'center', behavior: 'instant' })); await p.waitForTimeout(100);
+  const y0 = await p.evaluate(() => scrollY), hC = await p.evaluate(() => document.querySelectorAll('#out .card')[1].getBoundingClientRect().height);
+  await p.locator('#out .card').nth(1).locator('.top').tap(); await p.waitForTimeout(350);
+  const L = await p.evaluate(() => { const c = document.querySelector('#out .card.lift'), r = c && c.getBoundingClientRect(), ph = document.querySelector('#out .liftPh');
+    return c && { fixed: getComputedStyle(c).position === 'fixed', inView: r.top >= 0 && r.bottom <= innerHeight + 1 && r.left >= 0 && r.right <= innerWidth, btns: getComputedStyle(c.querySelector('.btns')).display !== 'none' && getComputedStyle(c.querySelector('.ctl')).display !== 'none',
+      big: r.height > 0, rows: c.querySelectorAll('.hrow .meta').length && getComputedStyle(c.querySelector('.hrow .meta')).display !== 'none', bg: !!document.querySelector('#liftBg.on'), ph: ph ? Math.round(ph.getBoundingClientRect().height) : -1, y: scrollY, idx: [...out.children].indexOf(c), x: !!c.querySelector('.liftX'), step: document.querySelector('main').dataset.step }; });
+  ok(L && L.fixed && L.inView && L.btns && L.rows && L.bg && L.x, 'tapping a compact card pops it up in full (buttons, EC lines) over the dimmed list ' + JSON.stringify(L));
+  ok(L && Math.abs(L.ph - Math.round(hC)) <= 1 && Math.abs(L.y - y0) <= 2, 'the list keeps its place behind it (placeholder ' + (L && L.ph) + ' px for a ' + Math.round(hC) + ' px card, scroll ' + y0 + ' -> ' + (L && L.y) + ')');
+  const st = await p.evaluate(() => document.querySelector('main').dataset.step);
+  await p.tap('#out .card.lift .ct'); await p.waitForTimeout(100);
+  ok(await p.evaluate(() => { const c = document.querySelector('#out .card.lift'); return !!c && c.querySelector('.ct').classList.contains('on'); }), 'Target inside the pop-up works and keeps it open');
+  await p.tap('#out .card.lift .ct'); await p.waitForTimeout(100);
+  // a horizontal swipe on the pop-up doesn't change steps
+  const cdp = await c.newCDPSession(p), sw = async (x0, x1, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] }); for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 6, y }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+  const lr = await p.evaluate(() => { const r = document.querySelector('#out .card.lift .stats').getBoundingClientRect(); return [r.left, r.right, r.top + r.height / 2]; });
+  await sw(lr[1] - 10, lr[0] + 10, lr[2]); await p.waitForTimeout(300);
+  ok(await p.evaluate(st => document.querySelector('main').dataset.step === st && !!document.querySelector('#out .card.lift'), st), 'swiping on the pop-up doesn’t change steps');
+  // Missed? opens Check a miss on top; closing it returns to the pop-up
+  await p.tap('#out .card.lift .mxb'); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => pnl.classList.contains('on') && +getComputedStyle(pnl).zIndex > +getComputedStyle(document.querySelector('#out .card.lift')).zIndex), 'Missed? opens Check a miss above the pop-up');
+  await p.evaluate(() => pClose.click()); await p.waitForTimeout(450);
+  ok(await p.evaluate(() => !!document.querySelector('#out .card.lift')), 'closing it goes back to the pop-up');
+  // close: tap outside, ×, Escape
+  ok(await p.evaluate(() => document.elementFromPoint(5, innerHeight / 2).id === 'liftBg'), 'the dimmed list around the pop-up is the backdrop');
+  await p.touchscreen.tap(5, 422); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => !document.querySelector('#out .card.lift') && !document.querySelector('#out .liftPh') && !document.querySelector('#liftBg') && !document.querySelector('.liftX') && !document.body.classList.contains('lifted')), 'tapping outside closes it and tidies up');
+  ok(await p.evaluate(y => Math.abs(scrollY - y) <= 1, L.y), 'the list is where it was');
+  await p.locator('#out .card').nth(2).locator('.top').tap(); await p.waitForTimeout(300); await p.tap('#out .card.lift .liftX'); await p.waitForTimeout(250);
+  ok(await p.evaluate(() => !document.querySelector('#out .card.lift')), '× closes it');
+  await p.locator('#out .card').nth(2).locator('.top').tap(); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+  ok(await p.evaluate(() => !document.querySelector('#out .card.lift')), 'Escape closes it');
+  await p.locator('#out .card').nth(2).locator('.top').tap(); await p.waitForTimeout(300); await p.evaluate(() => run()); await p.waitForTimeout(900);
+  ok(await p.evaluate(() => !document.querySelector('#out .card.lift') && !document.querySelector('#liftBg') && !document.body.classList.contains('lifted')), 'a new search closes it');
   await p.reload(); await p.waitForTimeout(700); await p.evaluate(() => run()); await p.waitForTimeout(900);
   ok(await p.evaluate(() => out.classList.contains('compact')), 'compact choice remembered after reload');
   // compact works for other kinds too (stationary): EC line hidden, nature line kept
