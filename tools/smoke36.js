@@ -50,6 +50,20 @@ function ref(m, h, C, B, S, O, P) {
   const rows = await p.evaluate(() => [...document.querySelectorAll('#ccOut .ccr')].map(r => [r.querySelector('b').textContent, parseFloat(r.querySelector('.ccp b').textContent)]));
   ok(rows.length >= 10 && rows.every((x, i) => i === 0 || rows[i - 1][1] >= x[1] || isNaN(x[1])) && rows[0][0] === 'Master Ball', 'menu: ' + rows.length + ' balls, best first (' + rows.slice(0, 3).map(x => x[0] + ' ' + x[1] + '%').join(', ') + ')');
   ok(await p.evaluate(() => { const r = [...document.querySelectorAll('#ccOut .ccr')]; return r.length > 10 && r.every(x => { const i = x.querySelector('img.bi'); return i && i.naturalWidth === 20 && i.getBoundingClientRect().width === 40; }); }), 'every ball row has its 20 px icon shown at 2x');
+  // v78: matching balls (Legal Matching Pokéballs 2.1): glow + badges on the matching rows
+  const MB = (pre) => p.evaluate(pre => { openCatch(pre); const rows = {}; document.querySelectorAll('#ccOut .ccr').forEach(r => { const bw = r.querySelector('.bw'); rows[r.querySelector('b').textContent] = [r.classList.contains('match'), !!(bw && bw.classList.contains('mr')), !!(bw && bw.classList.contains('ms')), (r.querySelector('.mtx') || {}).textContent || '']; });
+    return { rows, legend: (document.querySelector('#ccOut .bml') || {}).textContent || '' }; }, pre);
+  let mm = await MB({ sp: 1, lv: 5, game: 'usum' });
+  ok(mm.rows['Great Ball'][1] && !mm.rows['Great Ball'][2] && mm.rows['Lure Ball'][1] && mm.rows['Nest Ball'][2] && !mm.rows['Nest Ball'][1] && /Friend Ball matches its regular and shiny colours \(same chance as a Poké Ball\)/.test(mm.rows['Poké Ball'][3]) && !mm.rows['Ultra Ball'][0] && /Legal Matching Pokéballs 2\.1/.test(mm.legend),
+    'Bulbasaur (US/UM): Great + Lure glow gold, Nest blue (shiny), Friend Ball noted on the Poké Ball row');
+  mm = await MB({ sp: 1, lv: 5, game: 'oras' });
+  ok(mm.rows['Great Ball'][1] && !mm.rows['Poké Ball'][0] && /not in X\/Y\/OR\/AS or this calculator: Friend Ball, Lure Ball(?! \(shiny)/.test(mm.legend), 'Bulbasaur (OR/AS): Friend and Lure listed as not in Gen 6 — ' + mm.legend.slice(0, 160));
+  mm = await MB({ sp: 19, lv: 5, game: 'usum' });
+  ok(/Rattata \(Alola\)/.test(mm.legend) && mm.rows['Ultra Ball'][1] && mm.rows['Timer Ball'][1] && mm.rows['Timer Ball'][2], 'Rattata in US/UM uses the Alolan form’s matches');
+  mm = await MB({ sp: 19, lv: 5, game: 'oras' });
+  ok(!/Alola/.test(mm.legend) && /Heal Ball matches its colours/.test(mm.rows['Poké Ball'][3]) && mm.rows['Nest Ball'][2], 'Rattata in OR/AS uses the regular form (Heal Ball on the Poké Ball row, Nest for shiny)');
+  await p.evaluate(() => openCatch({ sp: 101, lv: 40, game: 'oras' })); await p.waitForTimeout(100);
+  await set(p, 'ccS', 'Electrode'); await set(p, 'ccL', '40'); await p.waitForTimeout(100);
   // v73: HP bar (tap / drag), % field and the 1 HP box
   const second = () => p.evaluate(() => parseFloat(document.querySelectorAll('#ccOut .ccr')[1].querySelector('.ccp b').textContent));
   const bar = () => p.evaluate(() => [+ccH.value, ccFill.className, Math.round(parseFloat(ccFill.style.width) * 48 / 100), ccBar.getAttribute('aria-valuenow'), ccH1.checked]);
