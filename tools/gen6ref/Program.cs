@@ -32,6 +32,19 @@ public static class P
                 }
             Console.WriteLine(JsonSerializer.Serialize(all)); return;
         }
+        if (kind == "dump7") // every Gen 7 stationary template as the original builds it, per version
+        {
+            var all = new List<object>();
+            foreach (var (ver, gv, lists) in new[] { ("SN", GameVersion.SN, PKM7.Species_SM), ("MN", GameVersion.MN, PKM7.Species_SM), ("US", GameVersion.US, PKM7.Species_USUM), ("UM", GameVersion.UM, PKM7.Species_USUM) })
+                foreach (var l in lists) foreach (var pm in l.List.OfType<PKM7>())
+                {
+                    if (pm.Conceptual || !pm.Version.Contains(gv)) continue;
+                    all.Add(new { ver, cat = l.Text, species = (int)pm.Species, forme = (int)pm.Forme, level = (int)pm.Level, ability = (int)pm.Ability, nature = (int)pm.Nature, ivs = pm.IVs, iv3 = pm.IV3 || pm.iv3,
+                        gift = pm.Gift, egg = pm.Egg, delay = (int)pm.Delay, dtype = (int)pm.DelayType, npc = (int)pm.NPC, rain = pm.Raining, pelago = pm.IsPelago, locked = pm.ShinyLocked, alwaysSync = pm.AlwaysSync,
+                        syncable = pm.Syncable, ot = pm.OTTSV, ratio = (int)pm.GenderRatio, unstable = pm.Unstable, uw = pm.UltraWormhole, totem = pm.Totem });
+                }
+            Console.WriteLine(JsonSerializer.Serialize(all)); return;
+        }
         uint seed = (uint)c.GetProperty("seed").GetInt64();
         int min = I(c, "min"), max = I(c, "max"), delay = I(c, "delay");
         var rng = new MersenneTwister(seed);
@@ -122,6 +135,135 @@ public static class P
             RNGPool.CreateBuffer(rng, 150 + 400 + (RNGPool.Considerdelay ? delay : 0));
             for (int i = min; i <= max; i++, RNGPool.AddNext(rng)) outp.Add(Row(i, RNGPool.Generate6()));
         }
+        else if (kind == "id")
+        {
+            // as Search6_ID (TinyMT state) / Search7_ID (SFMT seed): every frame, no filter
+            if (B(c, "g6"))
+            {
+                var trng = new TinyMT(c.GetProperty("state").EnumerateArray().Select(x => (uint)x.GetInt64()).ToArray());
+                for (int i = 0; i < min; i++) trng.Next();
+                for (int i = min; i <= max; i++) { var r = new ID6(trng); outp.Add(new { frame = i, tid = (int)r.TID, sid = (int)r.SID, tsv = (int)r.TSV, trv = (int)r.TRV }); }
+            }
+            else
+            {
+                var sf = new SFMT(seed);
+                for (int i = 0; i < min; i++) sf.Next();
+                for (int i = min; i <= max; i++) { var r = new ID7(sf.Nextulong()); outp.Add(new { frame = i, tid = (int)r.TID, sid = (int)r.SID, tsv = (int)r.TSV, trv = (int)r.TRV, g7 = (long)r.G7TID, clock = (int)r.Clock }); }
+            }
+        }
+        else if (kind == "mainegg7")
+        {
+            // MainEggRNG (Gen 7 egg PID from the main RNG) + Search7_Normal, NPC models and the delay
+            int models = I(c, "models"), dly = I(c, "delay");
+            // as getmaineggrng: the egg itself comes from the egg RNG first (only its PID is replaced)
+            var e7 = new Egg7 { FemaleIVs = new int[6], MaleIVs = new int[6], Gender = FuncUtil.getGenderRatio(127), ConsiderOtherTSV = false, OtherTSVs = new int[0] }; e7.MarkItem();
+            RNGPool.igenerator = e7; RNGPool.CreateBuffer(new TinyMT(new uint[] { 1, 2, 3, 4 }), 50); ResultME7.Egg = RNGPool.GenerateEgg7() as EggResult;
+            var me = new MainEggRNG { TSV = I(c, "tsv"), TRV = (byte)I(c, "trv"), ConsiderOtherTSV = false, OtherTSVs = new int[0] };
+            RNGPool.igenerator = me; RNGPool.modelnumber = (byte)models; RNGPool.DelayTime = dly / 2 + 2; RNGPool.raining = false;
+            var sf = new SFMT(seed);
+            for (int i = 0; i < min; i++) sf.Next();
+            var status = new ModelStatus((byte)models, sf); var stmp = new ModelStatus((byte)models, sf);
+            RNGPool.CreateBuffer(sf, 150 + (RNGPool.Considerdelay ? models * RNGPool.DelayTime : 0) + 400);
+            for (int i = min; i <= max;)
+            {
+                int fa;
+                do fa = status.NextState(); while (fa == 0);
+                do
+                {
+                    RNGPool.CopyStatus(stmp);
+                    var r = RNGPool.Generate7();
+                    RNGPool.AddNext(sf);
+                    fa--; i++;
+                    if (i > max + 1) continue;
+                    outp.Add(new { frame = i - 1, pid = r.PID, shiny = r.Shiny });
+                }
+                while (fa > 0);
+                status.CopyTo(stmp);
+            }
+        }
+        else if (kind == "egg7")
+        {
+            // as MainForm.getEggRNG (Gen 7) + Search7_Egg (frame mode) / Search7_EggList (eggs accepted back to back)
+            var st = c.GetProperty("state").EnumerateArray().Select(x => (uint)x.GetInt64()).ToArray();
+            var e = new Egg7
+            {
+                FemaleIVs = A(c, "fIV"), MaleIVs = A(c, "mIV"), MaleItem = (byte)I(c, "mi"), FemaleItem = (byte)I(c, "fi"), ShinyCharm = B(c, "charm"), TSV = (ushort)I(c, "tsv"), TRV = (byte)I(c, "trv"),
+                Gender = FuncUtil.getGenderRatio(I(c, "ratio")), Homogeneous = B(c, "homog"), FemaleIsDitto = B(c, "fDitto"), InheritAbility = (byte)I(c, "inhAb"), MMethod = B(c, "mm"), NidoType = B(c, "nido"),
+                ConsiderOtherTSV = false, OtherTSVs = new int[0]
+            };
+            e.MarkItem();
+            var trng = new TinyMT(st);
+            RNGPool.igenerator = e;
+            if (c.GetProperty("mode").GetString() == "path")
+            {   // Search7_EggShortestPath: eggs at frames 0..max, then Gen7EggPath.Calc on the frames each uses
+                RNGPool.CreateBuffer(trng, 100);
+                var list = new List<int>();
+                for (int i = 0; i <= max; i++, RNGPool.AddNext(trng)) list.Add(((ResultE7)RNGPool.GenerateEgg7()).FramesUsed);
+                Console.WriteLine(JsonSerializer.Serialize(new { template = (object)null, rows = Gen7EggPath.Calc(list.ToArray()) })); return;
+            }
+            if (c.GetProperty("mode").GetString() == "frame")
+            {
+                for (int i = 0; i < min; i++) trng.Next();
+                RNGPool.CreateBuffer(trng, 100);
+                for (int i = min; i <= max; i++, RNGPool.AddNext(trng))
+                {
+                    var r = (ResultE7)RNGPool.GenerateEgg7();
+                    outp.Add(new { frame = i, gender = (int)r.Gender, nature = (int)r.Nature, ability = (int)r.Ability, iv = r.IVs, ec = r.EC, pid = r.PID, shiny = r.Shiny, used = r.FramesUsed, ball = (int)r.Ball });
+                }
+            }
+            else
+            {
+                RNGPool.CreateBuffer(trng, 100);
+                int frame = 0;
+                for (int i = 0; i < max; i++)
+                {
+                    var r = (ResultE7)RNGPool.GenerateEgg7();
+                    outp.Add(new { frame, egg = i + 1, gender = (int)r.Gender, nature = (int)r.Nature, ability = (int)r.Ability, iv = r.IVs, ec = r.EC, pid = r.PID, shiny = r.Shiny, used = r.FramesUsed, ball = (int)r.Ball });
+                    frame += r.FramesUsed;
+                    for (int j = r.FramesUsed; j > 0; j--) RNGPool.AddNext(trng);
+                }
+            }
+        }
+        else if (kind == "stat7")
+        {
+            // as MainForm.getStaSettings (template) + getsetting (Gen 7) + Search7_Normal
+            string ver = c.GetProperty("ver").GetString();
+            var gv = ver == "SN" ? GameVersion.SN : ver == "MN" ? GameVersion.MN : ver == "US" ? GameVersion.US : GameVersion.UM;
+            var lists = ver == "SN" || ver == "MN" ? PKM7.Species_SM : PKM7.Species_USUM;
+            var pm = lists.SelectMany(l => l.List).OfType<PKM7>().Where(p => !p.Conceptual && p.Version.Contains(gv)).ElementAt(I(c, "idx"));
+            int models = I(c, "models"), dly = I(c, "delay");
+            var st = new Stationary7 { Synchro_Stat = (byte)(pm.Syncable ? I(c, "syncNat", 255) : 255), TSV = I(c, "tsv"), TRV = (byte)I(c, "trv"), ShinyCharm = B(c, "charm"), Level = (byte)pm.Level };
+            if (B(c, "forced")) st.IsForcedShiny = true;
+            if (pm.IsPelago) st.PelagoShift = (byte)I(c, "shift");
+            RNGPool.PM = pm;
+            st.UseTemplate(pm);
+            RNGPool.igenerator = st;
+            RNGPool.modelnumber = (byte)models; RNGPool.DelayTime = dly / 2 + 2; RNGPool.raining = B(c, "rain");
+            if (RNGPool.DelayType == 4 && (dly & 1) == 1) RNGPool.DelayType = 6;
+            var sf = new SFMT(seed);
+            for (int i = 0; i < min; i++) sf.Next();
+            var status = new ModelStatus((byte)models, sf); var stmp = new ModelStatus((byte)models, sf);
+            status.raining = stmp.raining = B(c, "rain");
+            int bs = 150 + (RNGPool.Considerdelay ? models * RNGPool.DelayTime : 0) + (pm.DelayType > 0 ? 3 * RNGPool.DelayTime : 0) + (pm.IsPelago ? 256 : 0) + 400;
+            RNGPool.CreateBuffer(sf, bs);
+            for (int i = min; i <= max;)
+            {
+                int fa;
+                do fa = status.NextState(); while (fa == 0);
+                do
+                {
+                    RNGPool.CopyStatus(stmp);
+                    var r = RNGPool.Generate7();
+                    RNGPool.AddNext(sf);
+                    fa--; i++;
+                    if (i > max + 1) continue;
+                    outp.Add(new { frame = i - 1, gender = (int)r.Gender, nature = (int)r.Nature, ability = (int)r.Ability, iv = r.IVs, ec = r.EC, pid = r.PID, shiny = r.Shiny, sync = r.Synchronize });
+                }
+                while (fa > 0);
+                status.CopyTo(stmp);
+            }
+            tmpl = new { species = (int)pm.Species, level = (int)pm.Level, delay = (int)pm.Delay, dtype = (int)pm.DelayType, npc = (int)pm.NPC };
+        }
         else if (kind == "wild7")
         {
             // as MainForm.getsetting / getWildSetting (honey, UB/QR via honey, ambush "misc" with trigger) + Search7_Normal
@@ -138,6 +280,20 @@ public static class P
             RNGPool.modelnumber = (byte)models; RNGPool.DelayTime = dly / 2 + 2; RNGPool.raining = B(c, "rain");
             RNGPool.PreHoneyCorrection = I(c, "corr"); RNGPool.HoneyDelay = B(c, "ultra") ? 63 : 93; RNGPool.ultrawild = B(c, "ultra");
             if (B(c, "misc")) { RNGPool.DelayType = (byte)(I(c, "trig") > 0 ? I(c, "trig") : I(c, "d1")); RNGPool.WildCry = B(c, "cry"); w.DelayType = (byte)I(c, "d2"); w.DelayTime = I(c, "delay2") / 2; }
+            else if (B(c, "fish"))
+            {   // as getWildSetting gen7fishing
+                w.Fishing = true;
+                RNGPool.DelayType = (byte)(RNGPool.Considerdelay && B(c, "overview") ? 2 : 1);
+                RNGPool.fsetting = new FishingSetting { basedelay = I(c, "bite"), suctioncups = B(c, "suction"), platdelay = I(c, "plat"), pkmdelay = (dly + 4) / 2 };
+                w.HookedItemSlot = new byte[] { 50, 100 };
+            }
+            else if (B(c, "sos"))
+            {   // as getWildSetting gen7sos
+                RNGPool.DelayType = 1; w.SOS = true;
+                SOSRNG.Weather = B(c, "weather"); SOSRNG.ChainLength = I(c, "chain");
+                SOSRNG.SetBuffer(seed: (uint)c.GetProperty("sosSeed").GetInt64(), frame: I(c, "sosFrame"));
+            }
+            else if (B(c, "crab")) { RNGPool.DelayType = 1; w.Crabrawler = true; w.ModifiedLevel = (byte)I(c, "clevel"); }
             else RNGPool.DelayType = 0;
             w.Markslots();
             w.SlotSplitter = A(c, "slots").Select(x => (byte)x).ToArray();
@@ -156,7 +312,7 @@ public static class P
                     fa--; i++;
                     if (i > max + 1) continue;
                     outp.Add(new { frame = i - 1, gender = (int)r.Gender, nature = (int)r.Nature, ability = (int)r.Ability, iv = r.IVs, ec = r.EC, pid = r.PID, shiny = r.Shiny, sync = r.Synchronize,
-                        slot = (int)r.Slot, level = (int)r.Level, forme = (int)r.Forme, item = (int)r.Item, special = r.IsSpecial });
+                        slot = (int)r.Slot, level = (int)r.Level, forme = (int)r.Forme, item = (int)r.Item, special = r.IsSpecial, pokemon = RNGResult.IsPokemon });
                 }
                 while (fa > 0);
                 status.CopyTo(stmp);

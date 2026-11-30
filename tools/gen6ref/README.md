@@ -23,3 +23,12 @@ honey area (day and night, all four games), Island Scan / Ultra Beasts through h
 (Default / Make a step / Close the menu), takes the page's own settings via `missCap`, and runs them through both. Result:
 340 cases, 20,740 Pokémon (142 of them Minior with their colour), 0 differences. `ONLY=6` or `ONLY=7` runs one generation.
 Fishing, SOS and Crabrawler are not in this harness (they were checked against tools/ref7.js earlier).
+
+v81: the rest of Gen 7 and the ID RNG. New modes: `dump7` / `stat7` (all 407 Gen 7 stationary, gift, trade and Pelago
+templates: data field by field, then generation with the page's own NPC/delay/rain/Sync settings), `egg7` (frame mode,
+the egg list with frames used per egg and the ball, `path` = Util/Gen7EggPath.cs shortest path), `mainegg7` (egg PID from
+the main RNG), `wild7` with `fish` (overview bite, Suction Cups, bubbling), `sos` (SOS buffer, chain, weather) and `crab`,
+and `id` (ID6 TinyMT / ID7 SFMT incl. the 6-digit ID and clock). Fishing is compared only on frames where the original
+says a Pokémon appears (the page skips hooked items and no-bite frames). Full run (`node tools/gen6ref/compare.js`):
+2,052 cases, 177,555 Pokémon, 0 differences. Parts: `ONLY=6|7`, `EGGONLY=1` (no wild/stationary), `WONLY=1` (no eggs),
+`PATH7=1` (shortest path + main RNG egg even with WONLY), `ID=1`.

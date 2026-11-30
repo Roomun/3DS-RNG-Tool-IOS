@@ -19,6 +19,7 @@
     <Compile Include="$(OrigSrc)/Gen6/Results/*.cs" />
     <Compile Include="$(OrigSrc)/Pokemon/*.cs" />
     <Compile Include="$(OrigSrc)/Util/FuncUtil.cs" />
+    <Compile Include="$(OrigSrc)/Util/Gen7EggPath.cs" />
     <Compile Include="$(OrigSrc)/Gen7/**/*.cs" />
     <Compile Include="$(OrigSrc)/Controls/Frame_Tiny.cs" />
     <Compile Include="*.cs" />

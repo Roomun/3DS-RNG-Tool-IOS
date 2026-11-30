@@ -90,7 +90,7 @@ const KEYS = ['gender', 'nature', 'ability', 'iv', 'ec', 'pid', 'shiny'];
       SP.misc[t].forEach((a, i) => l.push({ v, mode: 'amb', area: String(i), night: 0, d1: a[6] })); }
     return l; });
   // all Minior areas, all ambush spots (each trigger), and a sample of the other honey areas
-  const pick7 = list7.filter(x => x.mode === 'amb' || x.mini || R(6) === 0);
+  const pick7 = process.env.EGGONLY ? [] : list7.filter(x => x.mode === 'amb' || x.mini || R(6) === 0);
   for (const X of pick7) for (const trig of X.mode === 'amb' && X.d1 === 1 ? [0, 3, 4] : [0]) {
     const seed = R(4294967296), min = 400 + R(3000), lead = [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9][R(11)], syncNat = R(25), charm = !!R(2), tsv = R(4096), trv = R(16), npc = R(4), delay = R(2) ? 0 : 2 * R(60), rain = R(5) === 0;
     const spec7 = X.mode === 'honey' && R(4) === 0 ? (X.v[0] === 'u' ? 'scan' : ['ub', 'scan'][R(2)]) : '';
@@ -115,7 +115,143 @@ const KEYS = ['gender', 'nature', 'ability', 'iv', 'ec', 'pid', 'shiny'];
     g7n++;
     cmp7('Gen 7 ' + (spec7 || X.mode) + ' ' + X.v + ' ' + X.area + (X.night ? ' night' : '') + (trig ? ' trigger ' + trig : '') + ' lead ' + lead, pg.rows, cs(pg.ref).rows);
   }
+  // ---- Gen 7 fishing (every spot), SOS (every area and calling Pokémon) and Crabrawler, with the page's own settings;
+  // compared frame by frame where the original says a Pokémon appears (the page skips hooked items / no bite)
+  const KW = ['gender', 'nature', 'ability', 'iv', 'ec', 'pid', 'shiny', 'slot', 'level', 'item'];
+  const cmpF = (what, page, ref) => { cases++; const pm = new Map(page.map(x => [x.frame, x]));
+    const want = ref.filter(r => r.pokemon && !(r.special && what.startsWith('fish')));
+    if (want.length !== page.length) { bad++; (fails[what] = fails[what] || []).push('count ' + page.length + ' vs ' + want.length); return; }
+    for (const r of want) { mons++; const a = pm.get(r.frame); if (!a) { bad++; (fails[what] = fails[what] || []).push('frame ' + r.frame + ' missing on the page'); return; }
+      for (const k of KW) { const av = k === 'iv' ? a.iv.join() : k === 'shiny' ? !!a.shiny : k === 'ec' || k === 'pid' ? a[k] >>> 0 : a[k], rv = k === 'iv' ? r.iv.join() : r[k];
+        if (av !== rv) { bad++; (fails[what] = fails[what] || []).push('frame ' + r.frame + ' ' + k + ': page ' + av + ' / C# ' + rv); return; } } } };
+  const capW = async (setup) => p.evaluate(([setup, ANY]) => { const ev = el => el.dispatchEvent(new Event('change', { bubbles: true })), S = (id, v) => { const e = document.getElementById(id); if (e.type === 'checkbox') e.checked = v; else e.value = v; ev(e); };
+    for (const [id, v] of setup.steps) { if (id === '!') { if (!document.getElementById(v[0]).disabled) S(v[0], v[1]); continue; } S(id, v); if (document.getElementById(id).value !== String(v) && document.getElementById(id).type !== 'checkbox') return { skip: id + '=' + v + ' not available' }; }
+    let cap = null, err = null; missCap = x => { cap = x; }; try { run0(t => { err = t; }); } finally { missCap = null; }
+    if (!cap) return { skip: err };
+    const o = cap.o, spec = slotView() || [];
+    const rows = cap.all(setup.min, setup.min + 60).map(e => ({ frame: e.frame, gender: e.gender, nature: e.nature, ability: e.ability, iv: e.iv, ec: e.ec, pid: e.pid, shiny: e.shiny, slot: e.slot, level: e.level, item: e.item }));
+    const sf = Array(Math.max(10, spec.length)).fill(0); spec.forEach((x, i) => { if (i) sf[i] = x || 0; });
+    return { rows, o: { models: o.models, rain: o.raining, corr: o.corr || 0, ultra: !!o.ultra, cd: o.consider, slots: o.slots, lmin: o.lmin, lmax: o.lmax, specialRate: o.specialRate, overview: !!o.overview, bite: o.bite, plat: o.plat, suction: !!o.suction,
+      weather: !!o.weather, clevel: o.clevel, spec: sf, delay: +$('wdelay').value } }; }, [setup, ANY]);
+  const common = c => [['seed', (c.seed >>> 0).toString(16)], ['lead', String(c.lead)], ['syncNat', String(c.syncNat)], ['charm', c.charm], ['tsv', String(c.tsv)], ['trv', String(c.trv)], ['wcd', true]];
+  const runW = async (what, setup, extra) => { const pg = await capW(setup);
+    if (pg.skip) { (fails['skipped'] = fails['skipped'] || []).push(what + ': ' + pg.skip); return; }
+    const o = pg.o, c = setup.c;
+    const ref = cs(Object.assign({ kind: 'wild7', seed: c.seed, min: setup.min, max: setup.min + 60, cd: o.cd, models: o.models, delay: o.delay, rain: o.rain, corr: o.corr, ultra: o.ultra, spec: o.spec, slots: o.slots,
+      lmin: o.lmin, lmax: o.lmax, rate: 0, ub: false, slvl: 0, lead: c.lead === 1 ? 0 : c.lead === 10 ? 0 : c.lead, syncNat: c.lead === 1 ? c.syncNat : 255, tsv: c.tsv, trv: c.trv, charm: c.charm }, extra(o)));
+    g7n++; cmpF(what, pg.rows, ref.rows); };
+  const rnd7 = fishing => ({ seed: R(4294967296), lead: (fishing ? [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10] : [0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9])[R(fishing ? 13 : 11)], syncNat: R(25), charm: !!R(2), tsv: R(4096), trv: R(16) });
+  const fishSpots = process.env.EGGONLY ? [] : await p.evaluate(() => { const l = []; for (const v of ['sun', 'moon', 'usun', 'umoon']) XD.fish[v[0] === 'u' ? 'us' : 'sm'].forEach((a, i) => l.push({ v, i })); return l; });
+  for (const F of fishSpots) {
+    const c = rnd7(true), overview = !!R(2), bite = 60 + R(40), bub = !!R(2), dly = R(3) ? 0 : R(40) - 10, min = 400 + R(3000);
+    await runW('fish ' + F.v + ' spot ' + F.i + (overview ? ' overview' : '') + (c.lead === 10 ? ' suction' : ''), { c, min, steps: [['game', '7'], ['kind', 'fish7'], ['wver', F.v], ['warea', String(F.i)], ...common(c), ['fover', overview], ['fbite', String(bite)], ['!', ['fbub', bub]], ['wdelay', String(dly)]] },
+      o => ({ fish: true, overview: o.overview, bite: o.bite, suction: o.suction, plat: o.plat, rate: o.specialRate }));
+  }
+  const sosAreas = process.env.EGGONLY ? [] : await p.evaluate(() => { const l = [], ev = el => el.dispatchEvent(new Event('change', { bubbles: true }));
+    game.value = '7'; ev(game); kind.value = 'sos'; ev(kind);
+    for (const v of ['sun', 'moon', 'usun', 'umoon']) { wver.value = v; ev(wver); for (const n of [0, 1]) { wtime.value = String(n); ev(wtime);
+      [...warea.options].filter(o => o.value !== '').forEach(o => { warea.value = o.value; ev(warea); const sp = [...ospec.options].filter(x => x.value && x.value !== '0').map(x => x.value); if (sp.length) l.push({ v, n, a: o.value, sp }); }); } }
+    return l; });
+  for (const A of sosAreas.filter(() => R(3) === 0)) {
+    const c = rnd7(false), sp = A.sp[R(A.sp.length)], weather = R(3) === 0 ? String(1 + R(3)) : '0', chain = [0, 1, 4, 10, 11, 20, 21, 30, 31, 40, 70, 255][R(12)], sosSeed = R(4294967296), sosFrame = R(500), min = 400 + R(3000);
+    await runW('sos ' + A.v + (A.n ? ' night' : '') + ' area ' + A.a + ' caller ' + sp + ' chain ' + chain + (weather !== '0' ? ' weather ' + weather : ''),
+      { c, min, steps: [['game', '7'], ['kind', 'sos'], ['wver', A.v], ['wtime', String(A.n)], ['warea', A.a], ['ospec', sp], ['!', ['oweather', weather]], ['ochain', String(chain)], ['oseed', (sosSeed >>> 0).toString(16)], ['oframe', String(sosFrame)], ...common(c), ['wdelay', String(R(3) ? 0 : 2 * R(20))]] },
+      o => ({ sos: true, weather: o.weather, chain, sosSeed, sosFrame }));
+  }
+  const crabs = process.env.EGGONLY ? [] : await p.evaluate(() => SP.crab.slice());
+  for (const loc of crabs) for (const v of ['sun', 'usun']) {
+    const c = rnd7(false), lvl = 15 + R(40), min = 400 + R(3000);
+    await runW('crab ' + v + ' ' + loc, { c, min, steps: [['game', '7'], ['kind', 'spec7'], ['sptype', 'crab'], ['wver', v], ['warea', String(loc)], ...common(c), ['splevel', String(lvl)], ['wdelay', String(R(3) ? 0 : 2 * R(20))]] },
+      o => ({ crab: true, clevel: o.clevel, spec: [0, 739], slots: [100] }));
+  }
+  // ---- Gen 7 stationary / gifts / trades / Pelago: every entry of Sun, Moon, Ultra Sun, Ultra Moon with the page's own settings
+  let st7 = 0;
+  const vers7 = [['sun', 'SN'], ['moon', 'MN'], ['usun', 'US'], ['umoon', 'UM']];
+  for (const [v, V] of (process.env.EGGONLY ? [] : vers7)) {
+    const n = await p.evaluate(v => { const ev = el => el.dispatchEvent(new Event('change', { bubbles: true })); game.value = '7'; ev(game); kind.value = 'stat'; ev(kind); s7ver.value = v; ev(s7ver);
+      return g7().reduce((a, g) => a + g.l.filter(x => !x.cust).length, 0); }, v);
+    for (let idx = 0; idx < n; idx++) {
+      const seed = R(4294967296), min = 400 + R(3000), syncNat = R(3) ? 255 : R(25), charm = !!R(2), tsv = R(4096), trv = R(16), dd = R(3) ? 0 : 2 * R(20) - 20 + R(2), npcAdd = R(4) === 0 ? 1 : 0, rain = !!R(2), shift = R(20), forced = !!R(2);
+      const pg = await p.evaluate(([v, idx, c]) => { const ev = el => el.dispatchEvent(new Event('change', { bubbles: true })), S = (id, val) => { const e = document.getElementById(id); if (e.type === 'checkbox') e.checked = val; else e.value = val; ev(e); };
+        S('game', '7'); S('kind', 'stat'); S('s7ver', v);
+        let k = idx, gi = 0, pi = 0; const gs = g7(); for (gi = 0; gi < gs.length; gi++) { const l = gs[gi].l.filter(x => !x.cust); if (k < l.length) { pi = gs[gi].l.indexOf(l[k]); break; } k -= l.length; }
+        S('s7cat', String(gi)); S('s7poke', String(pi));
+        const it = curP7(); S('seed', (c.seed >>> 0).toString(16)); S('tsv', String(c.tsv)); S('trv', String(c.trv)); S('charm', c.charm); S('s7cd', true);
+        if (!$('s7sync').disabled) S('s7sync', String(c.syncNat));
+        S('s7npc', String(+$('s7npc').value + c.npcAdd)); S('s7delay', String(+$('s7delay').value + c.dd));
+        if (!$('s7rain').disabled) S('s7rain', c.rain);
+        S('s7corr', String(c.shift)); if (it.uw) S('s7forced', c.forced);
+        let cap = null, err = null; missCap = x => { cap = x; }; try { run0(t => { err = t; }); } finally { missCap = null; }
+        if (!cap) return { skip: err };
+        const o = cap.o;
+        return { s: it.s, rows: cap.all(c.min, c.min + 50).map(e => ({ gender: e.gender, nature: e.nature, ability: e.ability, iv: e.iv, ec: e.ec, pid: e.pid, shiny: e.shiny })),
+          ref: { models: o.models, delay: +$('s7delay').value, rain: o.raining, cd: o.consider, syncNat: +$('s7sync').value, shift: +$('s7corr').value, forced: !!o.forced } }; }, [v, idx, { seed, min, syncNat, charm, tsv, trv, dd, npcAdd, rain, shift, forced }]);
+      if (pg.skip) { (fails['skipped'] = fails['skipped'] || []).push(V + ' #' + idx + ': ' + pg.skip); continue; }
+      st7++;
+      const ref = cs(Object.assign({ kind: 'stat7', ver: V, idx, seed, min, max: min + 50, tsv, trv, charm }, pg.ref));
+      cmp('Gen 7 stationary ' + V + ' #' + pg.s + ' (entry ' + idx + ')', pg.rows, ref.rows);
+    }
+  }
+  console.log('Gen 7 stationary entries run:', st7);
+  // ---- Gen 7 eggs: frame mode and eggs accepted back to back (frames used per egg), random parents and settings
+  let eg7 = 0;
+  const KE = ['gender', 'nature', 'ability', 'iv', 'ec', 'pid', 'shiny', 'ball', 'used'];
+  const cmpE = (what, page, ref) => { cases++;
+    if (page.length !== ref.length) { bad++; (fails[what] = fails[what] || []).push('count ' + page.length + ' vs ' + ref.length); return; }
+    for (let i = 0; i < ref.length; i++) { mons++; const a = page[i], r = ref[i];
+      for (const k of KE.concat(r.egg ? ['frame'] : [])) { const av = k === 'iv' ? a.iv.join() : k === 'shiny' ? !!a.shiny : k === 'ec' || k === 'pid' ? a[k] >>> 0 : a[k], rv = k === 'iv' ? r.iv.join() : r[k];
+        if (av !== rv) { bad++; (fails[what] = fails[what] || []).push((r.egg ? 'egg ' + r.egg : 'frame ' + r.frame) + ' ' + k + ': page ' + av + ' / C# ' + rv); break; } } } };
+  for (let t = 0; t < (process.env.WONLY ? 0 : 120); t++) {
+    const state = [R(4294967296), R(4294967296), R(4294967296), R(4294967296)];
+    if (!state.some(x => x)) state[0] = 1;
+    const charm = !!R(2), mm = R(4) === 0, ratio = [0x7f, 0x1f, 0x3f, 0xbf, 0xe1, 0x00, 0xfe, 0xff][R(8)], mi = R(9), fi = R(9), inhAb = R(3), nido = R(8) === 0, homog = !!R(2), fDitto = R(4) === 0;
+    const mIV = [...Array(6)].map(() => R(32)), fIV = [...Array(6)].map(() => R(32)), tsv = R(4096), trv = R(16), list = t % 2 === 1, min = list ? 0 : R(2000);
+    const cfg = { kind: 'egg7', mode: list ? 'list' : 'frame', state, seed: 0, min, max: list ? 40 : min + 120, ratio, mi, fi, inhAb, mIV, fIV, charm, mm, nido, homog, fDitto, tsv, trv };
+    const ref = cs(cfg).rows;
+    const page = await p.evaluate(([c, ANY]) => { const o = { gp: GP[c.ratio] || 0, nido: c.nido, mi: c.mi, fi: c.fi, inhAb: c.inhAb, mIV: c.mIV, fIV: c.fIV, homog: c.homog, fDitto: c.fDitto, tsv: c.tsv, trv: c.trv, charm: c.charm, mm: c.mm };
+      const st = c.state.map(x => x >>> 0);
+      return search(st, o, ANY, c.mode === 'list' ? 'eggs' : 'frame', c.min, c.max, 100000).map(e => ({ frame: e.frame, egg: e.eggNo, gender: e.gender, nature: e.nature, ability: e.ability, iv: e.iv, ec: e.ec, pid: e.pid, shiny: e.shiny, ball: e.ball, used: e.used })); }, [cfg, ANY]);
+    eg7++;
+    cmpE('Gen 7 eggs ' + cfg.mode + (charm ? ' charm' : '') + (mm ? ' MM' : '') + (fDitto ? ' ditto' : '') + ' items ' + mi + '/' + fi, page, ref);
+  }
+  // shortest path (Gen7EggPath.Calc) to random targets
+  for (let t = 0; t < (process.env.WONLY && !process.env.PATH7 ? 0 : 40); t++) {
+    const state = [R(4294967296), R(4294967296), R(4294967296), R(4294967296)], charm = !!R(2), mm = R(4) === 0, ratio = [0x7f, 0x1f, 0xbf, 0xff, 0xfe][R(5)], mi = R(9), fi = R(9), inhAb = R(3);
+    const mIV = [...Array(6)].map(() => R(32)), fIV = [...Array(6)].map(() => R(32)), T = 20 + R(t < 30 ? 600 : 6000);
+    const cfg = { kind: 'egg7', mode: 'path', state, seed: 0, min: 0, max: T, ratio, mi, fi, inhAb, mIV, fIV, charm, mm, nido: false, homog: false, fDitto: false, tsv: 0, trv: 0 };
+    const ref = cs(cfg).rows;
+    const page = await p.evaluate(([c, ANY]) => { const o = { gp: GP[c.ratio] || 0, nido: false, mi: c.mi, fi: c.fi, inhAb: c.inhAb, mIV: c.mIV, fIV: c.fIV, homog: false, fDitto: false, tsv: 0, trv: 0, charm: c.charm, mm: c.mm };
+      return eggPath(search(c.state.map(x => x >>> 0), o, ANY, 'frame', 0, c.max, 1e9).map(e => e.used)); }, [cfg, ANY]);
+    cases++; mons += ref.length; eg7++;
+    if (JSON.stringify(page) !== JSON.stringify(ref)) { bad++; (fails['egg path'] = fails['egg path'] || []).push('target ' + T + ': page ' + page.slice(0, 8).join(',') + '… / C# ' + ref.slice(0, 8).join(',') + '…'); }
+  }
+  // main RNG egg PID (no Shiny Charm / Masuda)
+  for (let t = 0; t < (process.env.WONLY && !process.env.PATH7 ? 0 : 40); t++) {
+    const seed = R(4294967296), min = 418 + R(3000), models = 1 + (R(3) ? 4 : R(8)), delay = R(3) ? 38 : R(80), tsv = R(4096), trv = R(16);
+    const ref = cs({ kind: 'mainegg7', seed, min, max: min + 200, models, delay, tsv, trv }).rows;
+    const page = await p.evaluate(([seed, min, models, delay, tsv, trv]) => searchMainEgg7(seed, { models, dt: Math.trunc(delay / 2) + 2, consider: true, raining: false, tsv, trv }, { shiny: false, blinkOnly: false }, min, min + 200, 1e9)
+      .map(e => ({ frame: e.frame, pid: e.pid, shiny: e.shiny })), [seed, min, models, delay, tsv, trv]);
+    cases++; eg7++; const what = 'main RNG egg';
+    if (page.length !== ref.length) { bad++; (fails[what] = fails[what] || []).push('count ' + page.length + ' vs ' + ref.length); continue; }
+    for (let i = 0; i < ref.length; i++) { mons++; const a = page[i], r = ref[i]; if (a.frame !== r.frame || a.pid >>> 0 !== r.pid || !!a.shiny !== r.shiny) { bad++; (fails[what] = fails[what] || []).push('frame ' + r.frame + ': page ' + (a.pid >>> 0) + ' / C# ' + r.pid); break; } }
+  }
+  console.log('Gen 7 egg cases:', eg7);
   } // RUN7
+  if (process.env.ONLY !== '6' && process.env.ONLY !== '7' || process.env.ID) {
+  // ---- ID RNG: Gen 6 (TinyMT state) and Gen 7 (SFMT seed), every frame, against ID6 / ID7
+  let idn = 0;
+  for (let t = 0; t < 60; t++) {
+    const g6 = t % 2 === 0, min = R(5000), state = [R(4294967296), R(4294967296), R(4294967296), R(4294967296)], seed = R(4294967296);
+    const ref = cs({ kind: 'id', g6, state, seed, min, max: min + 300 }).rows;
+    const page = await p.evaluate(([g6, state, seed, min, max]) => { const f = { type: 0, re: false, ids: [], tsv: new Set(), rand: '', full: new Set() };
+      return (g6 ? searchId6(state.map(x => x >>> 0), f, min, max, 1e9) : searchId7(seed, f, min, max, 1e9)).map(r => ({ frame: r.frame, tid: r.tid, sid: r.sid, tsv: r.tsv, trv: r.trv, g7: r.g7, clock: r.clock })); }, [g6, state, seed, min, min + 300]);
+    cases++; idn++; const what = 'ID ' + (g6 ? 'Gen 6' : 'Gen 7');
+    if (page.length !== ref.length) { bad++; (fails[what] = fails[what] || []).push('count ' + page.length + ' vs ' + ref.length); continue; }
+    for (let i = 0; i < ref.length; i++) { mons++; const a = page[i], r = ref[i];
+      for (const k of g6 ? ['frame', 'tid', 'sid', 'tsv', 'trv'] : ['frame', 'tid', 'sid', 'tsv', 'trv', 'g7', 'clock']) if (a[k] !== r[k]) { bad++; (fails[what] = fails[what] || []).push('frame ' + r.frame + ' ' + k + ': page ' + a[k] + ' / C# ' + r[k]); break; } }
+  }
+  console.log('ID RNG cases:', idn);
+  }
   console.log('cases', cases, '| Pokémon compared', mons, '| mismatching cases', bad, '| stationary entries', items.length, '| horde tables', areas.length, '| Gen 7 wild cases', g7n, '| Minior compared', minior);
   for (const [k, v] of Object.entries(fails)) console.log('DIFF', k, '—', v.slice(0, 3).join('; '));
   if (tmplDiff.length) console.log('template differences (delay/level):\n  ' + tmplDiff.join('\n  '));
