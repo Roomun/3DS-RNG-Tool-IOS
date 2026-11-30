@@ -24,11 +24,11 @@ const ft = p => p.evaluate(() => [+from.value, +to.value]);
   await set(p, 'game', '6'); await set(p, 'kind', 'horde'); await set(p, 'seed', '1A2B3C4D'); await set(p, 'ext', true);
   await p.evaluate(() => run()); await p.waitForTimeout(900);
   let bt = await p.evaluate(() => { const b = document.getElementById('further'); return b && b.textContent; });
-  const lastF = await p.evaluate(() => Math.max(...[...document.querySelectorAll('#out .card')].map(c => +((c.innerText.match(/Frame (\d+)/) || [0, -1])[1]))));
+  const lastF = await p.evaluate(() => Math.max(...[...document.querySelectorAll('#out .card')].map(c => +((c.textContent.match(/Frame (\d+)/) || [0, -1])[1]))));
   ok(bt === 'Next 10,000 frames (' + lastF.toLocaleString('en-US') + ' – ' + (lastF + 9999).toLocaleString('en-US') + ')', 'capped horde list: ' + bt + ' (last result frame ' + lastF + ')');
   await p.evaluate(() => further.scrollIntoView({ block: 'center' })); await p.tap('#further'); await p.waitForTimeout(900);
   r = await ft(p); ok(r[0] === lastF && r[1] === lastF + 9999, 'tap: searched ' + r.join(' – '));
-  ok(await p.evaluate(() => /Frame (\d+)/.exec(document.querySelector('#out .card').innerText)[1]) == lastF, '  first result is at that frame');
+  ok(await p.evaluate(() => /Frame (\d+)/.exec(document.querySelector('#out .card').textContent)[1]) == lastF, '  first result is at that frame');
   // filtered (not capped): continues after the searched range
   await set(p, 'from', '0'); await set(p, 'to', '10000'); await set(p, 'fNat', '3');
   await p.evaluate(() => { document.querySelectorAll('#minIVs input[type=number]').forEach(x => x.value = 31); }); await set(p, 'ext', false);

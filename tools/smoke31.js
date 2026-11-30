@@ -11,7 +11,7 @@ let fails = 0; const ok = (c, m) => { console.log(c ? 'OK  ' : 'FAIL', m); fails
       document.addEventListener('click', e => { if (e.isTrusted && e.target.classList && e.target.classList.contains('hapSw')) window.__ticks++; }, true);
       document.addEventListener('DOMContentLoaded', () => { const f = document.getElementById('toolFab'), o = f && f.onclick; }); });
     const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(String(e)));
-    await p.goto(URL); await p.waitForTimeout(500);
+    await p.goto(URL); await p.addStyleTag({ content: '#out .card{content-visibility:visible!important}' }); // geometry of every switch, not the off-screen rendering skip await p.waitForTimeout(500);
     await p.evaluate(() => { const s = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }; s('game', '6'); s('kind', 'horde'); s('seed', '1A2B3C4D'); });
     await p.evaluate(() => run()); await p.waitForTimeout(1000); await p.evaluate(() => { setStep(4); scrollTo(0, 0); }); await p.waitForTimeout(500);
     const inView = () => p.evaluate(() => ([...fabm.querySelectorAll('button')].every(x => { const r = x.getBoundingClientRect(), f = fabm.getBoundingClientRect(); return r.top >= f.top - 1 && r.bottom <= f.bottom + 1; }) || fabm.scrollHeight > fabm.clientHeight) && (() => { const f = fabm.getBoundingClientRect(); return f.top >= 0 && f.bottom <= innerHeight; })());

@@ -27,13 +27,13 @@ const cards = p => p.evaluate(() => [...document.querySelectorAll('#hlist .htb')
   const rows = await p.evaluate(() => [...document.querySelectorAll('#out .hrow')].map(r => [r.querySelector('b').textContent, r.querySelector('.hrh span').textContent]));
   const pos5 = rows.filter(r => r[0] === '5'), pos1 = rows.filter(r => r[0] === '1');
   ok(pos5.length && pos5.every(r => /Nidoran♀/.test(r[1]) && /♀/.test(r[1].replace('Nidoran♀', ''))) && pos1.every(r => /Nidoran♂/.test(r[1]) && /♂/.test(r[1].replace('Nidoran♂', ''))), 'Route 11: positions 1-4 ♂ Nidoran♂, position 5 ♀ Nidoran♀ (' + pos5.length + ' frames)');
-  ok(await p.evaluate(() => [...document.querySelectorAll('#out .card')].every(c => c.querySelectorAll('.hrow').length >= 1 && /Nidoran♂ horde · Lv 11/.test(c.innerText))), 'one card per frame, titled "Nidoran♂ horde · Lv 11"');
+  ok(await p.evaluate(() => [...document.querySelectorAll('#out .card')].every(c => c.querySelectorAll('.hrow').length >= 1 && /Nidoran♂ horde · Lv 11/.test(c.textContent))), 'one card per frame, titled "Nidoran♂ horde · Lv 11"');
   // X Reflection Cave: Mime Jr. horde has 3 perfect IVs
   await p.evaluate(() => document.querySelectorAll('details.sec').forEach(d => d.open = true));
   await set(p, 'harea', '56:0'); await p.tap('#hlist .htb[data-t="1"]'); await p.waitForTimeout(200);
   ok(/3 perfect IVs/.test((await cards(p))[0]), 'Mime Jr. horde marked 3 perfect IVs');
   await p.evaluate(() => run()); await p.waitForTimeout(800);
-  const iv31 = await p.evaluate(() => [...document.querySelectorAll('#out .hrow')].map(r => [...r.querySelectorAll('.stats div')].filter(d => /\b31$/.test(d.innerText.trim())).length));
+  const iv31 = await p.evaluate(() => [...document.querySelectorAll('#out .hrow')].map(r => [...r.querySelectorAll('.stats div')].filter(d => /(^|\D)31$/.test(d.textContent.trim())).length));
   ok(iv31.length && iv31.every(n => n >= 3), 'every Mime Jr. result has at least three 31s (' + iv31.length + ' Pokémon)');
   // remembered after reload
   await p.reload(); await p.waitForTimeout(800);
