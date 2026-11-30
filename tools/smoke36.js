@@ -60,6 +60,8 @@ function ref(m, h, C, B, S, O, P) {
   ok(mm.rows['Nest Ball'][2] && !mm.rows['Great Ball'][0] && !mm.rows['Lure Ball'][0] && /Friend Ball matches its shiny colours/.test(mm.rows['Poké Ball'][3]) && /★ matches shiny Bulbasaur’s colours/.test(mm.legend),
     'shiny Bulbasaur: only Nest (blue) and the Friend Ball note');
   ok(await p.evaluate(() => document.querySelector('#ccTg .on').dataset.m === 'shi' && document.querySelector('#ccTg [data-m="shi"]').getAttribute('aria-pressed') === 'true'), 'the switch shows ★ Shiny colours');
+  ok(await p.evaluate(() => { const bw = document.querySelector('#ccOut .bw.ms'), i = bw.querySelector('.bi');
+    return /radial-gradient/.test(getComputedStyle(bw, '::before').backgroundImage) && getComputedStyle(i).filter === 'none' && i.naturalWidth === 20; }), 'v80: the glow is a circle behind the ball, no CSS filter on the sprite (iPhone drew filtered sprites as nothing)');
   await p.tap('#ccTg [data-m="reg"]'); await p.waitForTimeout(100);
   ok(await p.evaluate(() => { const r = [...document.querySelectorAll('#ccOut .ccr')].find(x => x.querySelector('b').textContent === 'Great Ball'); return r.classList.contains('match') && !document.querySelector('#ccOut .bw.ms'); }), 'tapping Normal colours switches to the normal matches');
   mm = await MB({ sp: 1, lv: 5, game: 'oras', shiny: false });
