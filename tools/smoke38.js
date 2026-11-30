@@ -18,7 +18,7 @@ let fails = 0; const ok = (c, m) => { console.log(c ? 'OK  ' : 'FAIL', m); fails
   const dl = p.waitForEvent('download', { timeout: 4000 }).catch(() => null); await p.tap('#bkSave'); const d = await dl;
   let file = null; if (d) { file = path.join(os.tmpdir(), 'rng-bk-' + Date.now() + '.json'); await d.saveAs(file); }
   const saved = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
-  ok(saved && saved.app === 'gen67-rng-tool' && saved.version === 'v83' && saved.data['rng-targets-v1'] && saved.data['eggrng-profiles-v1'], 'Save backup downloads ' + (d && d.suggestedFilename()) + ' with profiles and targets');
+  ok(saved && saved.app === 'gen67-rng-tool' && saved.version === 'v84' && saved.data['rng-targets-v1'] && saved.data['eggrng-profiles-v1'], 'Save backup downloads ' + (d && d.suggestedFilename()) + ' with profiles and targets');
   const txt = await p.evaluate(() => JSON.stringify(rngBackup.collect()));
   // wipe, then restore by pasting
   await p.evaluate(() => { pClose.click(); localStorage.clear(); }); await p.reload(); await p.waitForTimeout(500);
