@@ -54,18 +54,22 @@ function ref(m, h, C, B, S, O, P) {
   const MB = (pre) => p.evaluate(pre => { openCatch(pre); const rows = {}; document.querySelectorAll('#ccOut .ccr').forEach(r => { const bw = r.querySelector('.bw'); rows[r.querySelector('b').textContent] = [r.classList.contains('match'), !!(bw && bw.classList.contains('mr')), !!(bw && bw.classList.contains('ms')), (r.querySelector('.mtx') || {}).textContent || '']; });
     return { rows, legend: (document.querySelector('#ccOut .bml') || {}).textContent || '' }; }, pre);
   let mm = await MB({ sp: 1, lv: 5, game: 'usum', shiny: false });
-  ok(mm.rows['Great Ball'][1] && mm.rows['Lure Ball'][1] && !mm.rows['Nest Ball'][0] && /^Friend Ball matches its colours \(same chance as a Poké Ball\)$/.test(mm.rows['Poké Ball'][3]) && !mm.rows['Ultra Ball'][0] && /✦ matches Bulbasaur’s colours/.test(mm.legend) && /Legal Matching Pokéballs 2\.1/.test(mm.legend),
-    'normal Bulbasaur (US/UM): Great + Lure glow gold, Friend Ball noted on the Poké Ball row, no shiny matches shown');
+  ok(mm.rows['Great Ball'][1] && mm.rows['Lure Ball'][1] && !mm.rows['Nest Ball'][0] && mm.rows['Friend Ball'][1] && mm.rows['Friend Ball'][3] === 'Matches its colours' && !mm.rows['Poké Ball'][0] && !mm.rows['Premier Ball'][0] && !mm.rows['Ultra Ball'][0] && /✦ matches Bulbasaur’s colours/.test(mm.legend) && /Legal Matching Pokéballs 2\.1/.test(mm.legend),
+    'normal Bulbasaur (US/UM): Great, Lure and Friend glow gold (v85: Friend Ball has its own row), no shiny matches shown');
   mm = await MB({ sp: 1, lv: 5, game: 'usum', shiny: true });
-  ok(mm.rows['Nest Ball'][2] && !mm.rows['Great Ball'][0] && !mm.rows['Lure Ball'][0] && /Friend Ball matches its shiny colours/.test(mm.rows['Poké Ball'][3]) && /★ matches shiny Bulbasaur’s colours/.test(mm.legend),
-    'shiny Bulbasaur: only Nest (blue) and the Friend Ball note');
+  ok(mm.rows['Nest Ball'][2] && !mm.rows['Great Ball'][0] && !mm.rows['Lure Ball'][0] && mm.rows['Friend Ball'][2] && mm.rows['Friend Ball'][3] === 'Matches its shiny colours' && !mm.rows['Poké Ball'][0] && /★ matches shiny Bulbasaur’s colours/.test(mm.legend),
+    'shiny Bulbasaur: only Nest and Friend (blue)');
   ok(await p.evaluate(() => document.querySelector('#ccTg .on').dataset.m === 'shi' && document.querySelector('#ccTg [data-m="shi"]').getAttribute('aria-pressed') === 'true'), 'the switch shows ★ Shiny colours');
   ok(await p.evaluate(() => { const bw = document.querySelector('#ccOut .bw.ms'), i = bw.querySelector('.bi');
     return /radial-gradient/.test(getComputedStyle(bw, '::before').backgroundImage) && getComputedStyle(bw, '::before').animationName === 'ballGlow' && getComputedStyle(i).filter === 'none' && i.naturalWidth === 20; }), 'v80: the glow is a circle behind the ball, no CSS filter on the sprite (iPhone drew filtered sprites as nothing)');
   await p.tap('#ccTg [data-m="reg"]'); await p.waitForTimeout(100);
   ok(await p.evaluate(() => { const r = [...document.querySelectorAll('#ccOut .ccr')].find(x => x.querySelector('b').textContent === 'Great Ball'); return r.classList.contains('match') && !document.querySelector('#ccOut .bw.ms'); }), 'tapping Normal colours switches to the normal matches');
   mm = await MB({ sp: 1, lv: 5, game: 'oras', shiny: false });
-  ok(mm.rows['Great Ball'][1] && !mm.rows['Poké Ball'][0] && /not in X\/Y\/OR\/AS or this calculator: Friend Ball, Lure Ball/.test(mm.legend), 'Bulbasaur (OR/AS): Friend and Lure listed as not in Gen 6');
+  ok(mm.rows['Great Ball'][1] && !mm.rows['Poké Ball'][0] && !mm.rows['Friend Ball'] && /not in X\/Y\/OR\/AS or this calculator: Friend Ball, Lure Ball/.test(mm.legend), 'Bulbasaur (OR/AS): no Friend Ball row; Friend and Lure listed as not in Gen 6');
+  // v85: Premier, Luxury, Heal (and Friend in Gen 7) have their own rows, icons and the Poké Ball's chance
+  ok(await p.evaluate(() => { const c = { sp: 1, lv: 5, pct: 100, hp1: false, status: 'none', turn: 1, hpiv: -1, dex: 2, opow: 1, yourLv: 1 }, r = catchResults(Object.assign({ game: 'usum', g7: true }, c)), q = catchResults(Object.assign({ game: 'oras', g7: false }, c)), id = l => l.map(x => x.id);
+    return ['premier', 'luxury', 'heal', 'friend'].every(k => id(r).includes(k) && r.find(x => x.id === k).p === r.find(x => x.id === 'poke').p) && ['premier', 'luxury', 'heal'].every(k => id(q).includes(k)) && !id(q).includes('friend'); }),
+    'Premier/Luxury/Heal/Friend rows (Friend Gen 7 only), same chance as the Poké Ball');
   mm = await MB({ sp: 19, lv: 5, game: 'usum', shiny: false });
   ok(/Rattata \(Alola\)/.test(mm.legend) && mm.rows['Ultra Ball'][1] && mm.rows['Timer Ball'][1], 'Rattata in US/UM uses the Alolan form’s matches');
   mm = await MB({ sp: 19, lv: 5, game: 'oras', shiny: true });

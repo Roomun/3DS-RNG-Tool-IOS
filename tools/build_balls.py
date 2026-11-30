@@ -10,7 +10,7 @@ usage: python3 -I tools/build_balls.py index.html ICON_DIR
 import base64, io, json, re, sys
 from PIL import Image
 
-IDS = 'poke great ultra quick timer dusk net dive repeat nest level lure moon love heavy fast beast master'.split()
+IDS = 'poke premier luxury heal friend great ultra quick timer dusk net dive repeat nest level lure moon love heavy fast beast master'.split()
 
 
 def main():
