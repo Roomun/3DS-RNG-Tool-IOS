@@ -1,0 +1,60 @@
+# Runs the syntax check and every Playwright smoke test (normal and iPhone-like) on each push.
+# The original-engine comparison (tools/gen6ref, ~40 min) runs only when started by hand (Actions -> Tests -> Run workflow).
+name: Tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      engine:
+        description: Also compare with the original tool's C# engine (slow)
+        type: boolean
+        default: false
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Syntax check
+        run: node tools/check_scripts.js
+      - name: Offline build (docs/ for the service worker test)
+        run: bash tools/build_offline.sh
+      - name: Smoke tests
+        run: |
+          fail=0
+          for n in $(seq 27 42); do
+            for ios in "" 1; do
+              if ! IOS=$ios node tools/smoke$n.js > out.txt 2>&1; then fail=1; echo "::error::smoke$n${ios:+ (IOS)} failed"; grep -E "^FAIL" out.txt || tail -20 out.txt; fi
+            done
+          done
+          exit $fail
+  engine:
+    if: github.event_name == 'workflow_dispatch' && inputs.engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Original tool and harness
+        run: |
+          git clone --depth 1 https://github.com/wwwwwwzx/3DSRNGTool /tmp/orig
+          cd tools/gen6ref && dotnet build -p:OrigSrc=/tmp/orig/3DSRNGTool
+      - name: Playwright
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Compare with the original engine
+        run: node tools/gen6ref/compare.js
