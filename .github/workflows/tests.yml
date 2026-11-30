@@ -30,7 +30,7 @@ jobs:
       - name: Smoke tests
         run: |
           fail=0
-          for n in $(seq 27 42); do
+          for n in $(seq 27 43); do
             for ios in "" 1; do
               if ! IOS=$ios node tools/smoke$n.js > out.txt 2>&1; then fail=1; echo "::error::smoke$n${ios:+ (IOS)} failed"; grep -E "^FAIL" out.txt || tail -20 out.txt; fi
             done
