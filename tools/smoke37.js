@@ -83,6 +83,15 @@ const set = (p, id, v) => p.evaluate(([id, v]) => { const e = document.getElemen
   const iv0 = await p.evaluate(() => document.querySelector('#out .card .stats div').innerText.replace(/\D/g, ''));
   await p.evaluate(() => document.querySelector('#out .card .ccb').scrollIntoView({ block: 'center' })); await p.tap('#out .card .ccb'); await p.waitForTimeout(300);
   ok(await p.evaluate(iv => ccS.value === 'Electrode' && ccL.value === String(curPoke().lv) && ccIV.value === iv && /averaged/.test(ccOut.innerText) === false, iv0), 'stationary 🎯: Electrode, its level and HP IV ' + iv0 + ' (no IV averaging)');
+  ok(await p.evaluate(() => document.querySelector('#ccTg .on').dataset.m === (document.querySelector('#out .card .ccb').dataset.sh === '1' ? 'shi' : 'reg')), 'v79: 🎯 opens with the result’s own colours (normal here)');
+  // v79: 🎯 on a shiny result opens the matching balls for the shiny colours
+  await p.evaluate(() => pClose.click()); await p.waitForTimeout(450);
+  await p.evaluate(() => { tsv.value = '0'; tsv.dispatchEvent(new Event('change', { bubbles: true })); fShiny.checked = true; fShiny.dispatchEvent(new Event('change', { bubbles: true })); run(); }); await p.waitForTimeout(1500);
+  const shb = await p.evaluate(() => { const b = document.querySelector('#out .card.shiny .ccb'); if (!b) return null; b.scrollIntoView({ block: 'center', behavior: 'instant' }); return b.dataset.sh; });
+  if (shb) { await p.tap('#out .card.shiny .ccb'); await p.waitForTimeout(300); }
+  ok(shb === '1' && await p.evaluate(() => document.querySelector('#ccTg .on').dataset.m === 'shi' && /★ matches shiny Electrode’s colours/.test(ccOut.innerText)), '🎯 on a shiny Electrode opens with the shiny colours (' + shb + ')');
+  await p.tap('#ccTg [data-m="reg"]'); await p.waitForTimeout(150);
+  ok(await p.evaluate(() => document.querySelector('#ccTg .on').dataset.m === 'reg' && /✦ matches Electrode’s colours/.test(ccOut.innerText)), 'the switch goes back to the normal colours');
   ok(!errs.length, 'no page errors ' + errs);
   await b.close(); console.log('FAILS', fails); process.exit(fails ? 1 : 0);
 })();
