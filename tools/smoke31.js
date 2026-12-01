@@ -16,14 +16,15 @@ let fails = 0; const ok = (c, m) => { console.log(c ? 'OK  ' : 'FAIL', m); fails
     await p.evaluate(() => run()); await p.waitForTimeout(1000); await p.evaluate(() => { setStep(4); scrollTo(0, 0); }); await p.waitForTimeout(500);
     const inView = () => p.evaluate(() => ([...fabm.querySelectorAll('button')].every(x => { const r = x.getBoundingClientRect(), f = fabm.getBoundingClientRect(); return r.top >= f.top - 1 && r.bottom <= f.bottom + 1; }) || fabm.scrollHeight > fabm.clientHeight) && (() => { const f = fabm.getBoundingClientRect(); return f.top >= 0 && f.bottom <= innerHeight; })());
     await p.tap('#toolFab'); await p.waitForTimeout(600);
-    ok(await p.evaluate(() => fabm.classList.contains('down')) && await inView(), vw + 'x' + vh + ' results step: menu opens downward, on screen (scrolls if the screen is too short)');
+    // v88: the results are a page like the others, so the bar sits at the bottom there too and the menu opens upward
+    ok(await p.evaluate(() => !fabm.classList.contains('down') && toolFab.closest('.bar').getBoundingClientRect().bottom > innerHeight - 90) && await inView(), vw + 'x' + vh + ' results step: bar at the bottom, menu opens upward, on screen (scrolls if the screen is too short)');
     for (const id of ['hlpB', 'mxB', 'setB']) ok(await p.evaluate(id => { const r = document.getElementById(id).getBoundingClientRect(), f = fabm.getBoundingClientRect(); return r.height > 0 && r.top >= f.top - 1 && r.bottom <= Math.min(f.bottom, innerHeight) + 1 || (fabm.scrollHeight > fabm.clientHeight); }, id), '  ' + id + ' reachable');
     await p.evaluate(() => scrollBy(0, 150)); await p.waitForTimeout(200);
     const fl = await p.evaluate(() => { const a = fabm.getBoundingClientRect(), r = toolFab.closest('.bar').getBoundingClientRect(); return [Math.round(a.top), Math.round(r.top), Math.round(r.bottom)]; });
     ok(fl[0] >= 0, '  menu stays on screen after scrolling ' + JSON.stringify(fl));
     await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(150);
     await p.tap('#setB'); await p.waitForTimeout(500);
-    ok(await p.evaluate(() => pnl.classList.contains('on') && !fabm.classList.contains('on')), '  Settings opens from the downward menu');
+    ok(await p.evaluate(() => pnl.classList.contains('on') && !fabm.classList.contains('on')), '  Settings opens from the menu');
     await p.tap('#pClose'); await p.waitForTimeout(500);
     // menu still toggles with haptics firing (the v47 bug must not come back)
     const t0 = await p.evaluate(() => window.__ticks), r = [];
@@ -31,7 +32,7 @@ let fails = 0; const ok = (c, m) => { console.log(c ? 'OK  ' : 'FAIL', m); fails
     const t1 = await p.evaluate(() => window.__ticks);
     ok(JSON.stringify(r) === '[true,false,true,false]' && t1 - t0 === 4, '  toggles open/close, one switch tap per tap ' + JSON.stringify(r) + ' ticks ' + (t1 - t0));
     ok(await p.evaluate(() => [...document.querySelectorAll('button,summary')].every(b => b.querySelector(':scope>.hapSw'))), '  every button and summary has its switch');
-    ok(await p.evaluate(() => [...document.querySelectorAll('.hapSw')].every(sw => { const b = sw.parentNode.getBoundingClientRect(), q = sw.getBoundingClientRect(); return !q.width || (q.left >= b.left - 1 && q.right <= b.right + 1 && q.top >= b.top - 1 && q.bottom <= b.bottom + 1); })), '  every switch stays inside its button');
+    ok(await p.evaluate(() => [...document.querySelectorAll('.hapSw')].every(sw => { const b = sw.parentNode.getBoundingClientRect(), q = sw.getBoundingClientRect(); return !q.width || !b.width || (q.left >= b.left - 1 && q.right <= b.right + 1 && q.top >= b.top - 1 && q.bottom <= b.bottom + 1); })), '  every switch stays inside its button');
     // section headers (summary) open/close with one tap
     await p.evaluate(() => setStep(2)); await p.waitForTimeout(400);
     const sm = await p.evaluate(() => { const d = [...document.querySelectorAll('details.sec')].find(x => x.offsetParent); return d ? (d.id || (d.id = 'tmpSec')) : null; });
