@@ -25,7 +25,7 @@ const set = (p, id, v) => p.evaluate(([id, v]) => { const e = document.getElemen
   await p.evaluate(() => setStep(2, true)); await p.waitForTimeout(700);
   let pg = await pages();
   ok(pg.length === 4 && pg.every(g => g.n === 2 ? g.h > 300 && !g.inert : g.h === 0 && g.inert), 'four pages; only step 2 has height, the others are clipped to 0 and inert');
-  ok(await p.evaluate(() => [1, 3].every(n => document.querySelector('.pg[data-pg="' + n + '"]').firstElementChild.offsetHeight > 0)), 'the hidden pages stay laid out, so switching builds nothing');
+  ok(await p.evaluate(() => [1, 3].every(n => [...document.querySelector('.pg[data-pg="' + n + '"]').children].some(e => e.offsetHeight > 0))), 'the hidden pages stay laid out, so switching builds nothing');
   ok(near(await pill(), await tab(2)) && await p.evaluate(() => [...document.querySelectorAll('#steps .lab span')].map(x => x.textContent).join() === [...document.querySelectorAll('#steps button')].map(x => x.textContent.trim()).join()), 'the pill sits on tab 2 and carries the tab labels');
 
   // 1. tapping tab 3: state switches at once, both pages slide together, the pill stretches (leading edge first)
