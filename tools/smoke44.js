@@ -45,6 +45,19 @@ const set = (p, id, v) => p.evaluate(([id, v]) => { const e = document.getElemen
   await p.tap('#natAny'); await p.waitForTimeout(120);
   ok(await p.evaluate(() => fNat.value === '-1' && fNatL.textContent === 'Any' && natF() === -1 && !natGrid.querySelector('.nb.on')), 'Any nature clears it');
   ok(await p.evaluate(() => [...document.querySelectorAll('#natGrid .nb')].every(b => b.scrollWidth <= b.clientWidth + 1)), 'no nature name is cut off at 390 px');
+  // v91: Reset filters puts every filter back (greyed out while nothing is set)
+  ok(await p.evaluate(() => fReset.disabled), 'Reset filters is greyed out with no filters set');
+  await set(p, 'fShiny', true); await set(p, 'fNat', '3,13'); await set(p, 'fHp', '5'); await set(p, 'fGen', '2'); await set(p, 'fAb', '3');
+  await p.evaluate(() => { const n = document.querySelector('#minIVs input[type=number]'); n.value = 20; n.dispatchEvent(new Event('input', { bubbles: true })); const q = document.querySelector('#minIVs input[data-q="31"][data-i="5"]'); q.checked = true; q.dispatchEvent(new Event('change', { bubbles: true })); });
+  ok(await p.evaluate(() => !fReset.disabled && document.querySelectorAll('#minIVs input[type=number]')[5].disabled), 'with filters set it is active');
+  await p.evaluate(() => document.getElementById('fReset').scrollIntoView({ block: 'center', behavior: 'instant' })); await p.waitForTimeout(150);
+  await p.tap('#fReset'); await p.waitForTimeout(150);
+  const back = () => p.evaluate(() => !fShiny.checked && fNat.value === '-1' && fNatL.textContent === 'Any' && fHp.value === '-1' && fGen.value === '0' && fAb.value === '0' && fSlot.value === '0' && !fBlink.checked &&
+    [...document.querySelectorAll('#minIVs input[type=number]')].every(n => n.value === '0' && !n.disabled) && ![...document.querySelectorAll('#minIVs input[data-q]')].some(q => q.checked));
+  ok(await back() && await p.evaluate(() => fReset.disabled), 'tapping it puts every filter back to Any / unticked / 0 and greys it out again');
+  ok(await p.evaluate(() => document.getElementById('reset') && document.getElementById('reset').textContent === 'Reset'), 'the bar’s Reset (every setting) is still there');
+  await p.reload(); await p.waitForTimeout(600);
+  ok(await back(), 'the reset filters are saved');
   ok(!errs.length, 'no page errors ' + errs);
   await b.close(); console.log('FAILS', fails); process.exit(fails ? 1 : 0);
 })();
