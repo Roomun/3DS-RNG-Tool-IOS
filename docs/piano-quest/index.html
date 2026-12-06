@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Piano Quest">
 <meta name="description" content="A game that teaches jazz chords and video game music on piano.">
-<meta name="pq-version" content="v4">
+<meta name="pq-version" content="v5">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -92,7 +92,7 @@ h2{font-size:clamp(26px,4vw,34px);margin:0 0 6px}
 .sub{color:var(--soft);margin:0 0 12px}
 .duo{display:grid;gap:18px}
 @media(min-width:900px){.duo{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}.stick{position:sticky;top:176px}}
-.mapcard{padding:0;overflow:hidden}
+.mapcard{padding:0;overflow:hidden;position:relative}
 #wmap{position:relative;height:540px}
 #wmap svg{display:block;width:100%;height:100%}
 #wmap [data-k]{cursor:pointer;outline:none}
@@ -746,6 +746,7 @@ function renderHUD() {
 
 /* ---------- map ---------- */
 const map = $('#wmap');
+let mapPts = [], mapR = 20;
 let sel = null;
 function castle(s, fill, done) {
   const w = s * 2.2, h = s * 2.1, x = -w / 2, y = -h / 2 + 4, c = w / 5, d = s * .45;
@@ -786,13 +787,83 @@ function drawMap() {
     const label = p.k[0] === 'w' ? `Week ${n}: ${WEEKS[n - 1].t}` : `Boss: ${BOSSES[n - 1].name}`;
     const inner = p.k[0] === 'w' ? `<circle cy="5" r="${r}" fill="${lip}"/><circle r="${r}" fill="${fill}"/><circle r="${r - 5}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2"/><text class="nn" y="${(r * .34).toFixed(1)}" fill="${ink}">${n}</text>` : castle(s, fill, done);
     const isCur = p.k === cur && !done, top = p.k[0] === 'w' ? r : s * 1.6;
-    g += `<g data-k="${p.k}" role="button" tabindex="0" aria-label="${label}, ${done ? 'cleared' : open ? 'open' : 'locked'}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})">${isCur ? `<circle class="ring" r="${r + 6}" fill="none" stroke="#fff" stroke-width="4"/>` : ''}${isSel && !isCur ? `<circle r="${r + 7}" cy="2" fill="none" stroke="#fff" stroke-width="3.5"/>` : ''}${inner}${isCur ? `<g transform="translate(0 ${-(top + 30)})"><g class="bub"><rect x="-30" y="-15" width="60" height="27" rx="11" fill="#fff"/><path d="M-7 11.5 0 18l7-6.5z" fill="#fff"/><text class="st" y="4">${p.k[0] === 'w' ? 'Start' : 'Fight'}</text></g></g>` : ''}<circle r="${r + 12}" fill="transparent"/></g>`;
+    g += `<g data-k="${p.k}" role="button" tabindex="0" aria-label="${label}, ${done ? 'cleared' : open ? 'open' : 'locked'}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})">${isCur ? `<circle class="ring" r="${r + 6}" fill="none" stroke="#fff" stroke-width="4"/>` : ''}${isSel && !isCur ? `<circle r="${r + 7}" cy="2" fill="none" stroke="#fff" stroke-width="3.5"/>` : ''}<g class="nb">${inner}</g>${isCur ? `<g transform="translate(0 ${-(top + 30)})"><g class="bub"><rect x="-30" y="-15" width="60" height="27" rx="11" fill="#fff"/><path d="M-7 11.5 0 18l7-6.5z" fill="#fff"/><text class="st" y="4">${p.k[0] === 'w' ? 'Start' : 'Fight'}</text></g></g>` : ''}<circle r="${r + 12}" fill="transparent"/></g>`;
   });
   map.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="false">${g}</svg>`;
+  mapPts = pts; mapR = r; if (npK) placePop();
 }
-function pick(el) { if (!el) return; sel = el.dataset.k; drawMap(); renderDetail(); if (innerWidth < 900) $('#detail').scrollIntoView({block: 'start'}); }
+function pick(el, kbd) {
+  if (!el) return; const k = el.dataset.k;
+  if (npK === k) { popClose(); return; }
+  sel = k; drawMap(); renderDetail();
+  const nb = map.querySelector(`[data-k="${k}"] .nb`); if (nb) nb.classList.add('tap');
+  if (typeof vib === 'function') vib(10);
+  if (innerWidth >= 900 && typeof riseIn === 'function') riseIn($('#detail').children, 0);
+  popFor(k, kbd);
+}
 map.addEventListener('click', e => pick(e.target.closest('[data-k]')));
-map.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e.target.closest('[data-k]')); } });
+map.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e.target.closest('[data-k]'), true); } });
+
+const npop = document.createElement('div'); npop.className = 'npop'; npop.hidden = true; npop.setAttribute('role', 'dialog'); $('.mapcard').appendChild(npop);
+let npK = null;
+function prevOf(k) { const n = +k.slice(1); if (k[0] === 'b') return ['w' + 4 * n, `Week ${4 * n}`]; return (n - 1) % 4 ? ['w' + (n - 1), `Week ${n - 1}`] : ['b' + (n - 1) / 4, `the World ${(n - 1) / 4} boss`]; }
+function popFor(k, focus) {
+  const n = +k.slice(1), done = isDone(k), open = isOpen(k), wk = k[0] === 'w';
+  let chip, title, cnt, tot, line;
+  if (wk) { const w = WEEKS[n - 1], wi = Math.floor((n - 1) / 4); cnt = w.q.filter((_, i) => state.done[`w${n}-${i}`]).length; tot = w.q.length; chip = `<span class="chip c${wi}">World ${wi + 1}</span>`; title = `Week ${n}: ${w.t}`; line = done ? 'Cleared: every quest done' : `${cnt} of ${tot} quests done`; }
+  else { const b = BOSSES[n - 1]; cnt = b.hp.filter((_, i) => state.done[`b${n}-${i}`]).length; tot = b.hp.length; chip = `<span class="chip c${n - 1}">World ${n} boss</span>`; title = b.name; line = done ? 'Defeated' : `${tot - cnt} of ${tot} hit points left`; }
+  const [pk, pn] = prevOf(k);
+  if (!open) line = `Locked. Clear ${pn} first.`;
+  const btn = open ? `<button class="btn ${done ? '' : 'gold'}" data-np="go">${done ? 'See the quests' : wk ? 'Show quests' : 'Show the fight'}</button>` : `<button class="btn" data-jump="${pk}">Go to ${pn.replace(/^the /, 'the ')}</button>`;
+  npop.className = 'npop' + (wk ? '' : ' boss') + (open ? '' : ' locked');
+  npop.setAttribute('aria-label', title);
+  npop.innerHTML = `<i class="arr" aria-hidden="true"></i>${chip}<b class="npt"></b><div class="npbar" aria-hidden="true"><i style="width:${open ? Math.round(cnt / tot * 100) : 0}%"></i></div><small>${line}</small><div class="row">${btn}</div>`;
+  npop.querySelector('.npt').textContent = title;
+  npK = k; npop.hidden = false; placePop(true);
+  if (focus) setTimeout(() => { const b = npop.querySelector('button'); if (b) b.focus({preventScroll: true}); }, 60);
+}
+function placePop(fresh) {
+  const p = mapPts.find(q => q.k === npK); if (!p) return popClose();
+  const W = map.clientWidth, H = map.clientHeight, w = npop.offsetWidth, h = npop.offsetHeight, gap = mapR + 16;
+  const below = p.y + gap + h <= H - 10 || p.y - gap - h < 10, left = Math.max(12, Math.min(W - w - 12, p.x - w / 2)), top = below ? p.y + gap : p.y - gap - h;
+  const ax = Math.max(22, Math.min(w - 22, p.x - left));
+  npop.style.left = left + 'px'; npop.style.top = top + 'px'; npop.classList.toggle('up', !below);
+  npop.style.setProperty('--ax', ax + 'px'); npop.style.transformOrigin = `${ax}px ${below ? '-10px' : h + 10 + 'px'}`;
+  if (fresh) { npop.classList.remove('in', 'out'); void npop.offsetWidth; npop.classList.add('in'); }
+  // keep the whole bubble on screen without jumping: glide just enough if it is cut off
+  const r = npop.getBoundingClientRect(), topEdge = $('.top').getBoundingClientRect().bottom + 8, botEdge = innerHeight - (innerWidth < 700 ? 100 : 12);
+  if (fresh && r.bottom > botEdge) glide(scrollY + r.bottom - botEdge + 8, 450);
+  else if (fresh && r.top < topEdge) glide(scrollY - (topEdge - r.top) - 8, 450);
+}
+function popClose(quick) {
+  if (!npK) return; const k = npK; npK = null;
+  if (quick || matchMedia('(prefers-reduced-motion: reduce)').matches) { npop.hidden = true; return k; }
+  npop.classList.remove('in'); npop.classList.add('out'); setTimeout(() => { if (!npK) npop.hidden = true; }, 200);
+  return k;
+}
+npop.addEventListener('click', e => {
+  const j = e.target.closest('[data-jump]'); if (j) { const k = j.dataset.jump, el = map.querySelector(`[data-k="${k}"]`); popClose(true); pick(el); return; }
+  if (e.target.closest('[data-np="go"]')) {
+    popClose();
+    // a gentle glide down to the quests, which then rise into place
+    const d = $('#detail'), y = scrollY + d.getBoundingClientRect().top - $('.top').getBoundingClientRect().bottom - 10;
+    if (innerWidth >= 900 || Math.abs(y - scrollY) < 8) { if (typeof riseIn === 'function') riseIn(d.querySelectorAll('.quests > li, .hp, .banner'), 0); return; }
+    glide(y, 700, () => { if (typeof riseIn === 'function') riseIn(d.querySelectorAll('.quests > li, .hp, .banner'), 0); });
+  }
+});
+// (a tap on a stop redraws the map, so its target may already be detached: that is not an outside tap)
+document.addEventListener('click', e => { if (npK && e.target.isConnected && !e.target.closest('.npop, #wmap [data-k]')) popClose(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && npK) { const k = popClose(); const el = map.querySelector(`[data-k="${k}"]`); if (el) el.focus(); } });
+// smooth scroll with an ease that starts and lands softly; a touch stops it
+let glideId = 0;
+function glide(y, dur, done) {
+  const id = ++glideId, y0 = scrollY, dy = Math.max(0, y) - y0, t0 = performance.now();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(dy) < 2) { scrollTo(0, y0 + dy); if (done) done(); return; }
+  const stop = () => { glideId++; };
+  addEventListener('touchstart', stop, {once: true, passive: true}); addEventListener('wheel', stop, {once: true, passive: true});
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  (function f(now) { if (id !== glideId) return; const k = Math.min(1, (now - t0) / dur); scrollTo(0, y0 + dy * ease(k)); if (k < 1) requestAnimationFrame(f); else { removeEventListener('touchstart', stop); removeEventListener('wheel', stop); if (done) done(); } })(t0);
+}
 const mapRO = new ResizeObserver(() => drawMap()); mapRO.observe(map);
 
 function nextBtn(k) { const i = NODES.indexOf(k); if (i >= NODES.length - 1) return ''; const nk = NODES[i + 1]; return `<button class="btn" data-go="${nk}">Next: ${nk[0] === 'w' ? 'Week ' + nk.slice(1) : 'Boss fight'}</button>`; }
@@ -2022,6 +2093,7 @@ function route() {
   if (v !== 'games' && LI.on && !LI.test) listenOff();
   if (v !== 'trophies' && LI.test) stopTest();
   curView = v; fx.lens(v, !!prev && prev !== v);
+  if (v !== 'map') popClose(true);
   if (prev !== v) {
     // each tab opens where you left it (the top the first time)
     const y = scrollMem[v] || 0; scrollTo(0, y); requestAnimationFrame(() => { if (curView === v && Math.abs(scrollY - y) > 2) scrollTo(0, y); });
@@ -2075,6 +2147,26 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 .gpick button{border:0;box-shadow:none;background:transparent;color:var(--soft);min-height:44px;border-radius:14px;padding:4px 6px}
 .gpick button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 2px 0 var(--lip),0 3px 10px light-dark(rgba(10,40,80,.1),rgba(0,0,0,.3))}
 .gtop{gap:8px}
+/* map stop bubble: Liquid Glass over the map */
+#wmap .nb{transform-box:fill-box;transform-origin:center}
+#wmap .nb.tap{animation:nodeTap .5s var(--spring)}
+@keyframes nodeTap{0%{transform:scale(.82)}55%{transform:scale(1.1)}100%{transform:none}}
+.npop{position:absolute;z-index:3;width:min(290px,calc(100% - 24px));padding:14px 14px 12px;border-radius:22px;background:light-dark(rgba(255,255,255,.84),rgba(26,35,66,.84));-webkit-backdrop-filter:blur(20px) saturate(1.8);backdrop-filter:blur(20px) saturate(1.8);border:1px solid var(--rim);box-shadow:0 14px 34px rgba(8,20,60,.3),inset 0 1px 0 var(--rim)}
+.npop.in{animation:npIn .5s var(--spring)}
+.npop.out{animation:npOut .18s ease-in forwards}
+@keyframes npIn{from{transform:scale(.4);opacity:0}}
+@keyframes npOut{to{transform:scale(.6);opacity:0}}
+.npop .arr{position:absolute;left:var(--ax);top:-7px;width:16px;height:16px;margin-left:-8px;transform:rotate(45deg);border-radius:3px;background:inherit;border:1px solid var(--rim);border-right:0;border-bottom:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+.npop.up .arr{top:auto;bottom:-7px;border:1px solid var(--rim);border-left:0;border-top:0}
+.npop .chip{margin-bottom:4px}
+.npt{display:block;font:700 19px/1.15 Fredoka,Nunito,sans-serif;margin-bottom:8px;text-wrap:balance}
+.npbar{height:12px;border-radius:99px;background:light-dark(rgba(27,29,51,.1),rgba(255,255,255,.12));overflow:hidden}
+.npbar i{display:block;height:100%;border-radius:inherit;background:var(--green);box-shadow:inset 0 -3px 0 var(--green-lip);transition:width .6s var(--out)}
+.npop.boss .npbar i{background:var(--red);box-shadow:inset 0 -3px 0 var(--red-lip)}
+.npop small{display:block;margin:4px 0 10px;font-size:14px;font-weight:800;color:var(--soft)}
+.npop .row .btn{flex:1}
+.npop.locked .npt{color:var(--soft)}
+.npop.locked .npbar{display:none}
 /* in a lesson or a sheet the close button sits at the top, so toasts move to the bottom */
 body:has(#sess:not([hidden])) #toasts,body:has(#sheet:not([hidden])) #toasts{top:auto;bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){#fb,#fb.in{transition:none}}
