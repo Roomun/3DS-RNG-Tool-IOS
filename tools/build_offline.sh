@@ -24,6 +24,7 @@ open(sys.argv[1],'w',encoding='utf-8').write(s)
 PY
 cp offline/sw.js offline/manifest.webmanifest offline/icon-192.png offline/icon-512.png offline/apple-touch-icon.png "$B/"
 # GitHub Pages copy: Settings -> Pages -> Deploy from a branch -> this branch, folder /docs
-rm -rf docs && mkdir -p docs && cp "$B"/* docs/ && touch docs/.nojekyll
+# v92: keep docs/piano-quest (a separate app hosted on the same Pages site)
+mkdir -p docs && find docs -mindepth 1 -maxdepth 1 ! -name piano-quest -exec rm -rf {} + && cp "$B"/* docs/ && touch docs/.nojekyll
 rm -f "dist/$V-offline.zip"; (cd "$B" && zip -q -X "$OLDPWD/dist/$V-offline.zip" *)
 rm -rf "$B"; echo "dist/$V-offline.zip"

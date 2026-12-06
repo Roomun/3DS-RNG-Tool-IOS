@@ -1,0 +1,1913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Piano Quest</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2fb4ff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Piano Quest">
+<meta name="description" content="A game that teaches jazz chords and video game music on piano.">
+<meta name="pq-version" content="v3">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a cheerful handheld adventure that happens to teach jazz piano
+   IDEA a retro cartridge game: overworld map, stages, boss towers, trophies, a soundtrack shelf
+   PICTURE the overworld: three world bands (meadow, desert, night city) with 12 stage nodes and 3 boss towers on one dotted road
+   COLOUR sky blue ground, white panels with thick ink outlines, coin gold accent, red for bosses; night navy in dark mode
+   TYPE Fredoka for titles and numbers, Nunito for text
+   LAYOUT laptop: map left, quest panel right; phone: HUD, map, quests stacked */
+:root{color-scheme:light dark;--bg:light-dark(#2fb4ff,#0d1430);--panel:light-dark(#ffffff,#18213f);--tint:light-dark(#eef3ff,#111933);--ink:light-dark(#15131f,#f3f4ff);--soft:light-dark(#4f4e60,#b3b9de);--line:#15131f;--gold:#ffc531;--red:#ff4d5a;--green:#3ccf74;--w1:light-dark(#56c75f,#2f8f45);--w2:light-dark(#ffad42,#c9771f);--w3:light-dark(#3d43a0,#262b6e);--key:light-dark(#ffffff,#eef0fa)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:600 16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.05;letter-spacing:-.01em;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--bg);padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,4vw,env(safe-area-inset-right,0px)) 0 max(16px,4vw,env(safe-area-inset-left,0px));z-index:5}
+@media(min-width:700px){.top{position:sticky;top:0}}
+.hud{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;background:var(--panel);border:3px solid var(--line);border-radius:18px;padding:8px 14px;box-shadow:0 4px 0 var(--line)}
+.brand{font-family:Fredoka,Nunito,sans-serif;font-size:24px;font-weight:700;margin:0 auto 0 0;display:flex;align-items:center;gap:8px}
+.lv{background:var(--gold);color:#15131f;border:3px solid var(--line);border-radius:12px;padding:1px 10px;font-family:Fredoka,Nunito,sans-serif;font-weight:700;font-size:18px;white-space:nowrap}
+.xp{flex:1 1 170px;max-width:340px}
+.bar{height:14px;border:3px solid var(--line);border-radius:10px;background:light-dark(#e6ebf7,#0b1022);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(#ffe48a,var(--gold));transition:width .6s ease-out}
+.xp small{display:block;font-size:13px;color:var(--soft);white-space:nowrap}
+.streak{display:flex;align-items:center;gap:4px;font-family:Fredoka,Nunito,sans-serif;font-weight:700;font-size:20px;white-space:nowrap}
+nav{display:flex;gap:6px;padding:12px 0 14px;overflow-x:auto}
+nav a{flex:1 1 auto;text-align:center;text-decoration:none;color:var(--ink);background:var(--panel);border:3px solid var(--line);border-radius:14px;padding:6px 4px;min-height:46px;display:flex;align-items:center;justify-content:center;font-family:Fredoka,Nunito,sans-serif;font-weight:600;font-size:16px;box-shadow:0 3px 0 var(--line)}
+nav a[aria-current=page]{background:var(--gold);color:#15131f;transform:translateY(3px);box-shadow:none}
+html{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button,nav a,summary,.chip,.k,.lv,.streak,#wmap{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+@media(max-width:699px){
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:20;margin:0;gap:6px;overflow:visible;padding:8px max(10px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));background:var(--panel);border-top:3px solid var(--line);box-shadow:0 -6px 18px rgba(8,10,28,.12)}
+  nav a{flex:1 1 0;min-height:46px;padding:4px 2px;font-size:15px}
+  .top{padding-bottom:14px}
+  body:has(textarea:focus) nav{display:none}
+}
+@media(max-width:699px){html #swNew{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
+@media(max-width:359px){nav{gap:4px}nav a{font-size:13px;border-radius:12px}}
+</style>
+<header class="top">
+  <div class="hud">
+    <h1 class="brand"><svg width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><rect x="1.5" y="1.5" width="27" height="23" rx="4" fill="#fff" stroke="#15131f" stroke-width="3"/><path d="M10.5 3v20M19.5 3v20" stroke="#15131f" stroke-width="2"/><rect x="7" y="2" width="6" height="12" rx="1.5" fill="#15131f"/><rect x="17" y="2" width="6" height="12" rx="1.5" fill="#15131f"/></svg>Piano Quest</h1>
+    <span class="lv" id="lv">Lv 1</span>
+    <div class="xp"><div class="bar"><i id="xpbar"></i></div><small id="xptxt">0 / 100 XP to level 2</small></div>
+    <div class="streak" id="streakwrap" aria-label="Practice streak in days"><svg width="22" height="26" viewBox="0 0 22 26" aria-hidden="true"><path d="M11 1c1 5 9 8 9 15a9 9 0 0 1-18 0c0-4 2-6 4-8 0 3 1 4 3 5-1-5 0-9 2-12z" fill="#ff4d5a" stroke="#15131f" stroke-width="2.5" stroke-linejoin="round"/><path d="M11 13c2 2 4 3 4 6a4 4 0 0 1-8 0c0-2 2-4 4-6z" fill="#ffc531"/></svg><span id="streak">0</span></div>
+  </div>
+  <nav aria-label="Sections"><a href="#map">Map</a><a href="#practice">Today</a><a href="#games">Games</a><a href="#vault">Vault</a><a href="#trophies">Awards</a></nav>
+</header>
+
+<style>
+main{padding:4px max(16px,4vw,env(safe-area-inset-right,0px)) 40px max(16px,4vw,env(safe-area-inset-left,0px))}
+@media(max-width:699px){main{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}}
+.card{background:var(--panel);border:3px solid var(--line);border-radius:20px;box-shadow:0 5px 0 var(--line);padding:18px}
+h2{font-size:clamp(26px,4vw,34px);margin:0 0 6px}
+.sub{color:var(--soft);margin:0 0 12px}
+.duo{display:grid;gap:18px}
+@media(min-width:900px){.duo{grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}.stick{position:sticky;top:150px}}
+.mapcard{padding:0;overflow:hidden}
+#wmap{position:relative;height:540px}
+#wmap svg{display:block;width:100%;height:100%}
+#wmap [data-k]{cursor:pointer;outline:none}
+#wmap [data-k]:focus-visible circle:last-child{stroke:var(--gold);stroke-width:4}
+#wmap .cur{animation:hop 1.1s ease-in-out infinite}
+@keyframes hop{50%{transform:translateY(-7px)}}
+#wmap .bl{font:600 15px Fredoka,sans-serif;fill:#fff;stroke:#15131f;stroke-width:4px;paint-order:stroke}
+#wmap .nn{font:700 17px Fredoka,sans-serif;fill:#15131f;text-anchor:middle}
+.chip{display:inline-block;border:2px solid var(--line);border-radius:999px;padding:1px 10px;font-size:13px;font-weight:800;color:#15131f;margin-bottom:8px}
+.c0{background:#97e69a}.c1{background:#ffcd86}.c2{background:#bfc3f7}
+.lock{background:var(--tint);border:2px dashed var(--line);border-radius:12px;padding:8px 12px;margin:0 0 10px;font-weight:800}
+.quests{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.q{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--tint);border:2px solid var(--line);border-radius:14px;padding:8px 12px 8px 8px;min-height:56px}
+.q .box{width:40px;height:40px;border:3px solid var(--line);border-radius:10px;background:var(--panel);display:grid;place-items:center;padding:0}
+.q .box[aria-pressed=true]{background:var(--green)}
+.q .box[aria-pressed=true]::after{content:"";width:13px;height:7px;border:solid #15131f;border-width:0 0 3px 3px;transform:translateY(-2px) rotate(-45deg)}
+.q .box:disabled{opacity:.5;cursor:not-allowed}
+.q.on .txt{opacity:.62}
+.qi{background:none;border:0;padding:4px 0;text-align:left;width:100%;border-radius:8px}
+.q b{display:block;font-size:13px;color:var(--soft);font-weight:800}
+.qi .more{display:block;font-size:13px;font-weight:800;color:var(--soft);text-decoration:underline;text-underline-offset:3px;margin-top:2px}
+.q .pts{font-family:Fredoka,Nunito,sans-serif;font-weight:600;color:var(--soft);white-space:nowrap;font-size:15px}
+.banner{border:3px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:12px;font-weight:800;background:var(--gold);color:#15131f;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.btn{border:3px solid var(--line);border-radius:14px;background:var(--panel);padding:6px 16px;min-height:46px;font-family:Fredoka,Nunito,sans-serif;font-weight:600;font-size:16px;box-shadow:0 3px 0 var(--line)}
+.btn:active{transform:translateY(3px);box-shadow:none}
+.btn.go{background:var(--green);color:#15131f}
+.btn.gold{background:var(--gold);color:#15131f}
+.hp{display:flex;gap:6px;margin:10px 0}
+.hp i{flex:1;height:16px;border:2px solid var(--line);border-radius:6px;background:var(--red)}
+.hp i.off{background:light-dark(#e1e4ee,#2a3150)}
+</style>
+<main>
+<section id="v-map">
+  <div class="card ibar" id="ibar" hidden><span id="ibar-t"></span><span class="row"><button class="btn gold" id="ibar-go" hidden>Install app</button><button class="btn" id="ibar-x">Not now</button></span></div>
+  <div class="tbar card"><div class="tbtxt"><b id="tb-t">Today's session</b><small id="tb-s"></small></div><button class="btn gold" id="tb-go" data-sess>Start today's session</button></div>
+  <div class="duo">
+    <div class="card mapcard"><div id="wmap" role="group" aria-label="World map of the 12 weeks"></div></div>
+    <div class="card stick" id="detail"></div>
+  </div>
+</section>
+
+<style>
+.pbar{margin:4px 0 14px}
+.steps{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.step{display:grid;grid-template-columns:46px minmax(0,1fr);gap:12px;align-items:start;border:2px solid var(--line);border-radius:16px;padding:12px;background:var(--tint)}
+.step .no{width:46px;height:46px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;font-family:Fredoka,Nunito,sans-serif;font-weight:700;font-size:20px;background:var(--panel)}
+.step.done .no{background:var(--green);color:#15131f}
+.step h3{margin:2px 0 0;font-size:21px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.step h3 small{font:700 14px Nunito,sans-serif;color:var(--soft)}
+.step p{margin:2px 0 10px;color:var(--soft)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.clock{font-family:Fredoka,Nunito,sans-serif;font-weight:700;font-size:24px;font-variant-numeric:tabular-nums;min-width:3.4em}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal b{text-align:center;font-size:13px;color:var(--soft)}
+.cal span{aspect-ratio:1;border:2px solid var(--line);border-radius:8px;background:var(--tint)}
+.cal span.on{background:var(--gold)}
+.cal span.today{outline:3px solid var(--red);outline-offset:1px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.stat{border:2px solid var(--line);border-radius:14px;padding:8px 12px;background:var(--tint)}
+.stat strong{display:block;font-family:Fredoka,Nunito,sans-serif;font-size:30px;line-height:1.1}
+.stat span{font-size:13px;color:var(--soft)}
+</style>
+<section id="v-practice" hidden>
+  <div class="duo">
+    <div class="card">
+      <h2>Today's session</h2>
+      <p class="sub"><span id="pweek">Week 1</span> · 25 minutes in five steps</p>
+      <button class="btn gold bigbtn" data-sess id="pstart">Start guided session</button>
+      <div class="pbar"><div class="bar"><i id="pbar"></i></div><small class="sub" id="pcount">0 of 5 steps</small></div>
+      <div class="banner" id="pdone" hidden></div>
+      <ol class="steps" id="steps"></ol>
+    </div>
+    <div class="col">
+      <div class="card"><h2>Metronome</h2><div class="metro" data-metro="today"></div></div>
+      <div class="card"><h2>This week's challenge</h2><p class="sub" id="wk-t"></p><div class="bar"><i id="wk-bar"></i></div><p class="sub" id="wk-p" style="margin:6px 0 0"></p><div class="frz" id="wk-f"></div></div>
+      <div class="card" id="review"><h2>5-minute review</h2><p class="sub" id="rv-sub"></p><ul class="quests" id="rv-list"></ul><div id="rv-done"></div></div>
+      <div class="card"><h2>Last 4 weeks</h2><p class="sub">Gold: a finished session. Blue: a day saved by a streak freeze. Today has a red ring.</p><div class="cal" id="cal"></div><div class="stats" id="pstats"></div></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.gtop{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:3px solid var(--line);border-radius:12px;background:var(--panel);padding:4px 14px;min-height:44px;font-family:Fredoka,Nunito,sans-serif;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--gold);color:#15131f}
+.seg button:disabled{opacity:.5;cursor:not-allowed}
+.prompt{text-align:center;padding:20px 8px 6px}
+.ask{font-family:Fredoka,Nunito,sans-serif;font-weight:700;font-size:clamp(44px,9vw,76px);line-height:1}
+.hint{color:var(--soft);min-height:3em;margin:8px auto 0;max-width:36em}
+.kb{position:relative;height:clamp(160px,30vw,220px);margin:10px 0 14px;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.k{position:absolute;top:0;border:2px solid var(--line);padding:0 0 8px;display:flex;align-items:flex-end;justify-content:center;font-family:Fredoka,Nunito,sans-serif;font-weight:600;transition:background-color .12s}
+.k.w{height:100%;background:var(--key);color:#15131f;border-radius:0 0 10px 10px;font-size:17px}
+.k.b{height:62%;background:#15131f;color:#fff;border-radius:0 0 8px 8px;z-index:1;font-size:13px;line-height:1.15;text-align:center}
+.k.down{transition:none}
+.k.w.down{background:light-dark(#d9e0f0,#c9d1e6);box-shadow:inset 0 -5px 0 rgba(21,19,31,.16)}
+.k.b.down{background:#3b3656;box-shadow:inset 0 -3px 0 rgba(255,255,255,.12)}
+.k span{opacity:0;transition:opacity .15s}
+.kb.names .k span,.k.ok span,.k.bad span,.k.lit span,.k.ans span{opacity:1}
+.k.sel{background:var(--gold);color:#15131f}
+.k.lit{background:#ffe48a;color:#15131f}
+.k.ok,.k.ans{background:var(--green);color:#15131f}
+.k.bad{background:var(--red);color:#fff}
+.gbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.gscore{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;font-weight:800;color:var(--soft);margin-top:12px}
+</style>
+<section id="v-games" hidden>
+  <div class="card">
+    <div class="gtop">
+      <div class="seg" role="group" aria-label="Game"><button id="gk" aria-pressed="true">Key Finder</button><button id="gc" aria-pressed="false">Chord Builder</button><button id="ge" aria-pressed="false">Ear Trainer</button><button id="gp" aria-pressed="false">Play-along</button></div>
+      <div class="seg" role="group" aria-label="Piano input"><button id="lis" aria-pressed="false">Listen to my piano</button></div>
+      <div class="seg" id="opts" role="group" aria-label="Options"></div>
+    </div>
+    <div class="prompt"><div class="ask" id="ask">Key Finder</div><p class="hint" id="hint" aria-live="polite"></p></div>
+    <div class="kb names" id="kb"></div>
+    <p class="hear" id="hear" aria-live="polite">Tap the keys, or turn on Listen to my piano to play on your real piano.</p>
+    <div class="gbtns" id="gbtns"></div>
+    <div class="gscore" id="gscore"></div>
+  </div>
+</section>
+
+<style>
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.badge{border:2px solid var(--line);border-radius:14px;padding:10px;display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;align-items:center;background:var(--tint)}
+.badge.off{opacity:.55}
+.badge b{display:block;font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.15}
+.badge small{display:block;font-size:13px;color:var(--soft);line-height:1.3}
+.carts{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px;margin-top:4px}
+.cart{border:3px solid var(--line);border-radius:12px 12px 6px 6px;padding:18px 8px 8px;background:light-dark(#d5d9e6,#2a3150);position:relative;min-height:118px;display:flex;flex-direction:column;justify-content:flex-end}
+.cart::before{content:"";position:absolute;top:-3px;left:30%;width:40%;height:10px;background:var(--panel);border:3px solid var(--line);border-top:0;border-radius:0 0 8px 8px}
+.cart.on.c0{background:var(--w1)}.cart.on.c1{background:var(--w2)}.cart.on.c2{background:var(--w3)}
+.cart .lab{background:var(--panel);border:2px solid var(--line);border-radius:6px;padding:6px 8px;font-size:13px;line-height:1.25;font-weight:800}
+.cart .lab small{display:block;color:var(--soft);font-weight:700}
+.cart:not(.on) .lab{opacity:.7}
+.confirm{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+#toasts{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:grid;gap:8px;z-index:40;width:min(92vw,400px);pointer-events:none}
+.toast{background:var(--panel);border:3px solid var(--line);border-radius:14px;padding:10px 14px;font-weight:800;box-shadow:0 4px 0 var(--line);animation:pop .25s ease-out}
+.toast.gold{background:var(--gold);color:#15131f}
+.toast.undo{display:flex;align-items:center;justify-content:space-between;gap:12px;pointer-events:auto;padding:6px 6px 6px 14px}
+.toast.undo .btn{min-height:40px;padding:2px 14px}
+@keyframes pop{from{transform:translateY(-12px);opacity:0}}
+</style>
+<style>
+.tracks{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:14px}
+.track{border:2px solid var(--line);border-radius:16px;padding:12px;background:var(--tint);display:flex;flex-direction:column;gap:2px;content-visibility:auto;contain-intrinsic-size:auto 250px}
+@media(max-width:699px){#vfilter{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -18px;padding:4px 18px 8px;scroll-padding:0 18px;scroll-snap-type:x proximity;-webkit-mask:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 26px),transparent)}#vfilter::-webkit-scrollbar{display:none}#vfilter button{flex:0 0 auto;scroll-snap-align:start}}
+.track.on{background:light-dark(#fff4c7,#2c2914)}
+.track .chip{align-self:flex-start;margin-bottom:4px}
+.track h3{margin:0;font-size:20px}
+.track p{margin:0;color:var(--soft);font-size:15px}
+.track .game{font-weight:800;font-size:13px}
+.trow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;padding-top:10px;flex-wrap:wrap}
+@media(max-width:699px){.trow{justify-content:flex-start}.trow .meta{flex:1 0 100%}}
+.meta{font-size:13px;font-weight:800;color:var(--soft);white-space:nowrap}
+.btn:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
+.tips{margin:0 0 14px;padding-left:20px;display:grid;gap:8px}
+.ask span.todo{opacity:.4}
+.ask span.did{color:var(--green)}
+.ask span.now{text-decoration:underline;text-decoration-thickness:5px;text-underline-offset:10px}
+.ask.fan{font-size:clamp(32px,7vw,60px)}
+</style>
+<section id="v-vault" hidden>
+  <div class="card">
+    <h2>Fanfare vault</h2>
+    <p class="sub" id="vcount">Bonus tracks unlock as you reach their week.</p>
+    <div class="seg" id="vfilter" role="group" aria-label="Filter by series"></div>
+    <div class="tracks" id="tracks"></div>
+  </div>
+  <div class="duo" style="margin-top:18px">
+    <div class="card">
+      <h2>Main quest soundtrack</h2>
+      <p class="sub" id="scount">Collect a game tune by ticking it off in its week.</p>
+      <div class="carts" id="carts"></div>
+    </div>
+    <div class="card">
+      <h2>How fanfares work</h2>
+      <ul class="tips">
+        <li><b>The Mario cadence, ♭VI–♭VII–I:</b> A♭–B♭–C in the key of C. The Super Mario Bros. course clear and the Final Fantasy victory fanfare both use it.</li>
+        <li><b>Jingles are tiny:</b> Pokémon, Zelda, Metroid and Banjo-Kazooie item jingles last a few seconds. Work one out by ear each day.</li>
+        <li><b>Brass voicing:</b> LH plays the root in octaves, RH plays the full triad, firm and slightly detached.</li>
+        <li><b>Fanfare rhythm:</b> quick repeated notes into a long one, da-da-da DAAA, and triplets.</li>
+        <li><b>Castlevania drive:</b> its themes are minor-key and run on LH octaves, a great workout once Phase 3 starts.</li>
+      </ul>
+      <button class="btn gold" id="fanbtn">Practise fanfare cadences</button>
+    </div>
+  </div>
+</section>
+
+<section id="v-trophies" hidden>
+  <div class="card">
+    <h2>Trophies</h2>
+    <p class="sub" id="tcount">0 earned</p>
+    <div class="badges" id="badges"></div>
+  </div>
+  <div class="card" style="margin-top:18px" id="input-card">
+    <h2>Piano input</h2>
+    <p class="sub">Let Piano Quest hear your real piano through the microphone, or plug in a MIDI keyboard. Test it here first.</p>
+    <div class="row"><button class="btn gold" id="mic-test">Test microphone</button></div>
+    <div class="meter" aria-hidden="true"><i id="mic-lvl"></i></div>
+    <div class="hearbig" id="mic-note">–</div>
+    <p class="sub" id="mic-poly" style="text-align:center">Play one note, then a chord.</p>
+    <label class="slab" for="sens">Sensitivity <span id="sens-v"></span></label>
+    <input type="range" id="sens" min="1" max="10" step="1" value="5">
+    <p class="sub" id="midi-st"></p>
+    <ul class="tips">
+      <li>Put your phone 30 to 60 cm from the piano, in a quiet room.</li>
+      <li>Wrong notes appearing on their own? Lower the sensitivity. Nothing appearing? Raise it.</li>
+      <li>Digital piano: turn the speaker volume up, or connect a USB cable (works in Chrome or Edge on a computer, or on Android).</li>
+      <li>On iPhone, demo sounds may play more quietly while the microphone is on. Listening switches off when you leave the Games screen.</li>
+    </ul>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <h2>Your save file</h2>
+    <p class="sub" id="sync">Saved on this device.</p>
+    <div class="row"><button class="btn gold" id="bk-dl">Download backup</button><button class="btn" id="bk-copy">Copy save code</button><label class="btn" for="bk-file" id="bk-filel">Restore from file</label><input type="file" id="bk-file" accept=".json,application/json,text/plain" hidden></div>
+    <details class="paste"><summary>Paste a save code</summary><p class="sub">Paste the code from the Claude version of Piano Quest (Awards, Copy save code) to bring your progress over.</p><textarea id="bk-text" rows="3" aria-label="Save code"></textarea><button class="btn" id="bk-apply">Restore this code</button></details>
+    <p class="sub" id="bk-msg" aria-live="polite"></p>
+    <div class="row" style="margin-top:8px"><button class="btn" id="hap-tog" aria-pressed="true">Haptic feedback: on</button><button class="btn" id="hap-test">Test haptics</button></div>
+    <p class="sub" id="hap-note">A light tick when you press buttons. On iPhone this needs System Haptics on (Settings, Sounds &amp; Haptics).</p>
+    <p class="sub" id="app-ver"></p>
+    <div class="stats" id="tstats" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"></div>
+    <div class="confirm"><button class="btn" id="reset">Reset all progress</button><span id="ask-reset" hidden>This wipes your XP, quests and trophies. <button class="btn gold" id="yes">Yes, reset</button> <button class="btn" id="no">Cancel</button></span></div>
+  </div>
+</section>
+</main>
+<style>
+.sheet{position:fixed;inset:0;z-index:30;background:rgba(8,10,28,.6);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.panel{position:relative;background:var(--panel);border:3px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;width:min(720px,100%);max-height:calc(100% - 10px - env(safe-area-inset-top,0px));overflow:auto;overscroll-behavior:contain;padding:24px 18px calc(22px + env(safe-area-inset-bottom,0px));animation:sheetUp .5s cubic-bezier(.16,1,.3,1)}
+.sheet{animation:fadeIn .25s ease-out}
+.grab{position:absolute;top:8px;left:50%;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:var(--line);opacity:.25}
+@keyframes sheetUp{from{transform:translateY(100%)}}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes rise{from{transform:translateY(30px);opacity:.4}}
+@media(min-width:760px){.sheet{align-items:center;padding:24px}.panel{border-bottom:3px solid var(--line);border-radius:22px;max-height:88vh;animation:rise .3s cubic-bezier(.16,1,.3,1)}.grab{display:none}}
+.panel h2{font-size:clamp(22px,4vw,28px);padding-right:52px}
+.panel h3{font-size:18px;margin:18px 0 6px}
+.panel p,.panel li{margin:0}
+.panel ol{margin:0;padding-left:22px;display:grid;gap:6px}
+.x{position:absolute;top:12px;right:12px;width:44px;height:44px;border:3px solid var(--line);border-radius:12px;background:var(--panel);font:700 22px/1 Fredoka,Nunito,sans-serif;padding:0}
+.vis{margin:12px 0 10px;border:2px solid var(--line);border-radius:16px;padding:12px;background:var(--tint)}
+.vis svg{display:block;width:100%;height:auto;max-width:560px;margin:0 auto}
+.cap{margin:8px 0 0!important;text-align:center;color:var(--soft);font-size:14px}
+.seqrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.seqi{border:2px solid transparent;border-radius:12px;padding:6px;transition:border-color .15s,background-color .15s}
+.seqi.on{border-color:var(--line);background:var(--gold)}
+.seqi b{display:block;text-align:center;font:700 20px Fredoka,Nunito,sans-serif}
+.seqi small{display:block;text-align:center;color:var(--soft);font-size:13px;font-weight:800}
+.seqi.on small{color:#15131f}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;justify-content:center}
+.chips span{border:2px solid var(--line);border-radius:10px;padding:2px 8px;font:600 17px Fredoka,Nunito,sans-serif;background:var(--panel);min-width:2.4em;text-align:center}
+.chips span.on{background:var(--gold);color:#15131f}
+.chips small{display:block;font:700 12px Nunito,sans-serif;color:var(--soft);line-height:1.1}
+.rhy{display:grid;gap:6px;align-items:center}
+.rl{text-align:center;font:600 15px Fredoka,Nunito,sans-serif;color:var(--soft)}
+.rc{height:36px;border:2px solid var(--line);border-radius:8px;background:var(--panel)}
+.rc.hit{background:var(--gold)}
+.bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.bars div{border:2px solid var(--line);border-radius:10px;padding:6px 4px;background:var(--panel);text-align:center}
+.bars b{display:block;font:700 17px Fredoka,Nunito,sans-serif}
+.bars small{display:block;color:var(--soft);font-size:13px;font-weight:800}
+.flow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px}
+.flow span{border:2px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--panel);font:600 16px Fredoka,Nunito,sans-serif}
+.flow i{font-style:normal;color:var(--soft);font-weight:800}
+.tipbox{margin-top:14px!important;border:2px dashed var(--line);border-radius:12px;padding:10px 12px}
+.pass{margin-top:10px!important;border:3px solid var(--line);border-radius:12px;padding:10px 12px;background:#ffd6d9;color:#15131f;font-weight:800}
+.sheet .row{margin-top:4px}
+.endrow{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:18px}
+.pctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pctl .seg button{min-height:40px;padding:2px 12px}
+.tbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px;padding:12px 16px}
+.tbtxt b{display:block;font:600 20px Fredoka,Nunito,sans-serif}
+.tbtxt small{display:block;color:var(--soft);font-size:14px}
+.tbar .btn{min-height:52px;font-size:18px;padding:6px 20px}
+.col{display:grid;gap:18px;align-content:start}
+.bigbtn{width:100%;min-height:56px;font-size:19px;margin:4px 0 14px}
+.mrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+.mbpm{min-width:4.6em;text-align:center}
+.mbpm b{display:block;font:700 34px/1 Fredoka,Nunito,sans-serif;font-variant-numeric:tabular-nums}
+.mbpm small{color:var(--soft);font-size:13px;font-weight:800}
+.metro input[type=range]{width:100%;accent-color:#ffc531;height:32px}
+.mdots{display:flex;gap:8px;margin-top:8px}
+.mdot{flex:1;height:16px;border:2px solid var(--line);border-radius:8px;background:var(--tint)}
+.mdot.acc{border-width:3px}
+.mdot.mute{opacity:.4}
+.mdot.on{background:var(--gold)}
+.frz{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;font-weight:800}
+.frz small{flex-basis:100%}
+.frz i{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:#bfe6ff}
+.frz i.off{background:var(--tint);opacity:.5}
+.cal span.ice{background:#bfe6ff}
+.sess{position:fixed;inset:0;z-index:28;background:var(--bg);overflow:auto;overscroll-behavior:contain}
+.sess[hidden]{display:none}
+.sbox{max-width:760px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top,0px)) max(16px,4vw) calc(48px + env(safe-area-inset-bottom,0px))}
+.stop{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.stop .x{position:static}
+.dots{display:flex;gap:6px;flex:1;max-width:320px}
+.dots i{flex:1;height:12px;border-radius:6px;border:2px solid var(--line);background:var(--panel)}
+.dots i.done{background:var(--green)}
+.dots i.now{background:var(--gold)}
+.clockbig{font:700 clamp(56px,14vw,92px)/1 Fredoka,Nunito,sans-serif;text-align:center;font-variant-numeric:tabular-nums;margin:10px 0}
+.ssrow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0}
+.focus{font-size:18px;margin:0 0 6px}
+.finale{text-align:center}
+.finale .big{font:700 clamp(48px,12vw,80px)/1 Fredoka,Nunito,sans-serif;margin:8px 0}
+.answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;width:100%;max-width:560px}
+.answers .btn{min-height:56px;font-size:17px}
+.ibar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding:10px 14px;font-weight:800}
+.hear{text-align:center;color:var(--soft);font-weight:800;margin:0 0 12px;min-height:1.5em}
+.hear.on{color:var(--ink)}
+.k.hear-on{box-shadow:inset 0 -14px 0 #39b6ff}
+.k.b.hear-on{box-shadow:inset 0 -10px 0 #39b6ff}
+.meter{height:16px;border:3px solid var(--line);border-radius:10px;background:var(--tint);overflow:hidden;margin:12px 0}
+.meter i{display:block;height:100%;width:0;background:#39b6ff;transition:width .08s}
+.hearbig{font:700 clamp(48px,12vw,72px)/1 Fredoka,Nunito,sans-serif;text-align:center;margin:6px 0}
+.slab{display:block;font-weight:800;margin-top:10px}
+#sens{width:100%;accent-color:#ffc531;height:32px}
+.paste{margin:12px 0}
+.paste summary{cursor:pointer;font-weight:800;min-height:32px}
+.paste textarea{width:100%;font:16px/1.4 Nunito,sans-serif;border:2px solid var(--line);border-radius:10px;padding:8px;background:var(--panel);color:var(--ink);margin:6px 0}
+label.btn{display:inline-flex;align-items:center;cursor:pointer}
+.pasel{font:600 16px Fredoka,Nunito,sans-serif;min-height:44px;border:3px solid var(--line);border-radius:12px;padding:4px 10px;background:var(--panel);color:var(--ink);max-width:100%}
+.pachips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}
+.pachips span{border:2px solid var(--line);border-radius:10px;padding:2px 8px;font:600 17px Fredoka,Nunito,sans-serif;background:var(--panel);min-width:2.4em;text-align:center}
+.pachips span.did{background:var(--green);color:#15131f}
+.pachips span.now{background:var(--gold);color:#15131f;transform:translateY(-2px)}
+.btn,.seg button,nav a,.q .box{transition:transform .55s cubic-bezier(.3,1.4,.5,1),box-shadow .55s cubic-bezier(.3,1.4,.5,1),background-color .15s}
+.btn:active,.seg button:active,nav a:active,.q .box:active{transition-duration:.09s}
+.seg button:active,.q .box:active{transform:scale(.94)}
+.ink{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:-1}
+.ink i{position:absolute;border-radius:50%;background:var(--ink1,rgba(255,197,49,.35))}
+.ink i+i{background:var(--ink2,rgba(255,197,49,.22))}
+.btn.gold,.btn.go,.seg button[aria-pressed=true],nav a[aria-current=page]{--ink1:rgba(255,255,255,.45);--ink2:rgba(255,255,255,.3)}
+.inked{isolation:isolate}
+#swNew{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:45;background:var(--gold);color:#15131f;border:3px solid var(--line);border-radius:14px;padding:10px 16px;font:600 16px Fredoka,Nunito,sans-serif;box-shadow:0 4px 0 var(--line);min-height:46px}
+</style>
+<div class="sheet" id="sheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="sh-t">
+    <div class="grab" aria-hidden="true"></div>
+    <button class="x" id="sh-x" aria-label="Close">×</button>
+    <span class="chip c0" id="sh-k"></span>
+    <h2 id="sh-t"></h2>
+    <div class="vis" id="sh-v"></div>
+    <div class="row"><button class="btn gold" id="sh-play">Play it</button><button class="btn" id="sh-act" hidden></button></div>
+    <div class="pctl" id="sh-pctl">
+      <div class="seg" role="group" aria-label="Speed"><button data-sp="0.5">50%</button><button data-sp="0.75">75%</button><button data-sp="1">100%</button></div>
+      <div class="seg" role="group" aria-label="Loop"><button data-loop>Loop</button></div>
+      <div class="seg" id="sh-hands" role="group" aria-label="Hands"><button data-hd="both">Both hands</button><button data-hd="rh">RH</button><button data-hd="lh">LH</button></div>
+    </div>
+    <h3>How it works</h3>
+    <p id="sh-how"></p>
+    <h3>Do this</h3>
+    <ol id="sh-steps"></ol>
+    <p class="tipbox" id="sh-tip"></p>
+    <p class="pass" id="sh-pass" hidden></p>
+    <div class="endrow"><button class="btn" id="sh-close">Close</button><button class="btn go" id="sh-done"></button></div>
+  </div>
+</div>
+<div class="sess" id="sess" hidden>
+  <div class="sbox" role="dialog" aria-modal="true" aria-label="Guided practice session">
+    <div class="stop"><div class="dots" id="ss-dots"></div><button class="x" id="ss-x" aria-label="Exit session">×</button></div>
+    <div class="card" id="ss-body"></div>
+  </div>
+</div>
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const WHITE = new Set([0,2,4,5,7,9,11]);
+const SH = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const FL = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
+const WORLDS = ['Chord foundations','Seventh chords','The jazz sound'];
+const WEEKS = [
+ {n:1,t:'Find your way around',song:'Ocarina of Time songs',q:[['Learn','The keyboard map: C sits left of every 2 black keys, F left of every 3'],['Exercise','Play every C, then every F, from bottom to top'],['Exercise','Five-finger pattern C-D-E-F-G, each hand, 10 times'],['Tune','Ode to Joy, right hand: E E F G G F E D C C D E E D D'],['Game tune','Your ocarina songs, on the five matching white keys']]},
+ {n:2,t:'Major triads',song:'Victory fanfare (Final Fantasy)',q:[['Learn','Major triad: root, up 4 half steps, up 3 more'],['Exercise','Major triads in all 12 keys, around the circle of fourths'],['Learn','Treble clef notes from middle C up to G'],['Tune','Ode to Joy from sheet music at 60 BPM, LH holding C and G'],['Game tune','Final Fantasy victory fanfare opening in C: A♭–B♭–C']]},
+ {n:3,t:'Minor triads and inversions',song:'Tetris theme',q:[['Learn','Minor triad: root, up 3 half steps, up 4 more'],['Exercise','Major then minor in every key: C, Cm, F, Fm and on'],['Exercise','C major through its three inversions, up and back'],['Tune','When the Saints: RH melody, LH chord roots'],['Game tune','Tetris theme (Korobeiniki): LH Am and E under the melody']]},
+ {n:4,t:'Chord symbols in time',song:'Course clear (Super Mario Bros.)',q:[['Learn','I–vi–ii–V: C–Am–Dm–G with the nearest inversions'],['Exercise','LH roots and RH triads at 60, then 80 BPM'],['Exercise','The same in F: F–Dm–Gm–C'],['Tune','Ode to Joy: melody over LH triads'],['Game tune','Super Mario Bros. course clear fanfare: arpeggios on C, A♭, B♭, C']]},
+ {n:5,t:'The four seventh chords',song:'Song of Storms',q:[['Learn','Cmaj7, C7, Cm7 and Cm7♭5'],['Exercise','All four on C, then on F and G'],['Exercise','maj7 chords around the circle of fourths'],['Tune','Improvise: LH Dm7 and G7, RH on white keys'],['Game tune','Song of Storms with a LH waltz pattern']]},
+ {n:6,t:'The ii–V–I',song:'Mii Channel theme',q:[['Learn','ii–V–I: Dm7–G7–Cmaj7'],['Exercise','ii–V–I in C, F and B♭, LH roots and RH chords'],['Exercise','Metronome clicking on beats 2 and 4'],['Tune','When the Saints from a lead sheet'],['Game tune','Mii Channel theme']]},
+ {n:7,t:'Shell voicings',song:'Wii Shop Channel theme',q:[['Learn','Shells: Dm7 = D + C, G7 = G + B, Cmaj7 = C + B'],['Exercise','Shell ii–V–I in C, F and B♭ at 80 BPM'],['Tune','When the Saints with LH shells'],['Game tune','Wii Shop Channel theme over shell voicings']]},
+ {n:8,t:'Guide tones and swing',song:'Super Mario Bros. theme',q:[['Learn','Guide tones (3rds and 7ths) and swing eighths'],['Exercise','Two-hand voicings: LH root, RH 3rd and 7th'],['Exercise','Comp the ii–V–I with the Charleston rhythm'],['Tune','When the Saints with swing eighths'],['Game tune','Super Mario Bros. main theme: its off-beat hits']]},
+ {n:9,t:'Rootless voicings',song:'Dire, Dire Docks',q:[['Learn','Rootless Dm9, G13 and Cmaj9'],['Exercise','LH root and RH rootless voicing, in C and F'],['Exercise','Pedal: change just after each chord'],['Game tune','Dire, Dire Docks (Super Mario 64)']]},
+ {n:10,t:'The 12-bar blues',song:'K.K. Blues',q:[['Learn','12-bar blues in F: F7, B♭7, C7'],['Exercise','LH shells with swing comping, metronome on 2 and 4'],['Exercise','Improvise with the F blues scale'],['Game tune','K.K. Blues (Animal Crossing)']]},
+ {n:11,t:'Minor ii–V–i',song:'Prelude (Final Fantasy)',q:[['Learn','Am7♭5–D7♭9–Gm7'],['Exercise','Autumn Leaves: the first 8 bars of chords'],['Tune','Learn the Autumn Leaves melody'],['Game tune','Final Fantasy Prelude arpeggios with pedal']]},
+ {n:12,t:'Put it all together',song:'Zelda overworld theme',q:[['Learn','The rest of Autumn Leaves'],['Exercise','Play it three ways: shells, rootless comping, melody over rootless'],['Exercise','Jazz up an ocarina song with seventh chords'],['Game tune','Zelda overworld theme, fanfare style']]}
+];
+const BOSSES = [
+ {name:'Major Minor',line:'A two-faced triad troll. Clean triads in every key wear it down.',hp:['Any major or minor triad, any key, in under 3 seconds','C–Am–Dm–G, LH roots and RH triads at 80 BPM, no stops','Ode to Joy hands together, melody over LH triads','Super Mario Bros. course clear fanfare, hands together']},
+ {name:'Count Seventh',line:'He only speaks in ii–V–Is. Answer him in three keys.',hp:['All four seventh chords on any root','Shell ii–V–I in C, F and B♭ at 80 BPM','Two-hand ii–V–I in C, Charleston rhythm, metronome on 2 and 4','One game tune from weeks 5–8, melody over LH shells']},
+ {name:'The Rootless Phantom',line:'It leaves out the root. So will you.',hp:['Autumn Leaves: melody over LH voicings, start to finish','Zelda overworld theme, fanfare style: LH octaves, RH melody and chords','Rootless ii–V–I in C and F at 80 BPM','Three choruses of F blues, RH improvising','Any seventh chord, any key, in under 5 seconds']}
+];
+const ROUTINE = [['Warm-up',3,'Five-finger patterns, C-D-E-F-G and back, each hand, slow and even.'],['Chord drill',5,"This week's chord type in all 12 keys, around the circle of fourths."],['Progression',6,"This week's progression or voicing, with the metronome."],['Tune',8,'Melody alone, then the chords alone, then both together slowly.'],['Game tune',3,'']];
+const SERIES = ['Mario','Zelda','Pokémon','Castlevania','Metroid','EarthBound','Donkey Kong','Banjo-Kazooie'];
+const SCOL = ['#ffb3b3','#b8eb9c','#ffe57a','#e8b0c8','#ffc890','#a8dcff','#e2c49e','#cdbfff'];
+const VXP = {Jingle: 25, Fanfare: 30, Theme: 50};
+const VAULT = [
+ ['Mario','Coin and 1-Up sounds','Super Mario Bros.','Jingle',1,'Tiny jingles to work out by ear on white keys'],
+ ['Mario','Underground theme','Super Mario Bros.','Theme',3,'A single-note riff: great left-hand practice'],
+ ['Mario','Starman theme','Super Mario Bros.','Theme',8,'A looping, syncopated off-beat rhythm'],
+ ['Mario','Overworld theme','Super Mario World','Theme',8,'A swung, bouncy groove'],
+ ['Mario','Inside the Castle Walls','Super Mario 64','Theme',9,'Slow, warm chords with pedal'],
+ ['Zelda','Song of Healing',"Majora's Mask",'Jingle',1,'An ocarina song you can move straight onto the piano keys'],
+ ['Zelda','Item get fanfare','Ocarina of Time','Fanfare',2,'A short, bright fanfare in time'],
+ ['Zelda','Secret discovered jingle','The Legend of Zelda series','Jingle',3,'A rising run that lands on a bright ending'],
+ ['Zelda','Kakariko Village','Ocarina of Time','Theme',6,'A gentle melody over flowing LH chords'],
+ ['Zelda','Gerudo Valley','Ocarina of Time','Theme',11,'Spanish-flavoured rhythm and quick hand shifts'],
+ ['Zelda','Great Fairy Fountain','Ocarina of Time','Theme',12,'Rising harp-style arpeggios with pedal'],
+ ['Pokémon','Pokémon Center healing jingle','Pokémon Red and Blue','Jingle',2,'A few seconds long: a perfect first jingle by ear'],
+ ['Pokémon','Level-up and caught fanfares','Pokémon Red and Blue','Fanfare',2,'Short fanfares for triads in time'],
+ ['Pokémon','Pallet Town','Pokémon Red and Blue','Theme',4,'A calm melody over simple chord changes'],
+ ['Pokémon','Route 1','Pokémon Red and Blue','Theme',4,'A bouncy melody over LH chords'],
+ ['Pokémon','Pokémon Center theme','Pokémon Red and Blue','Theme',5,'A friendly melody over a steady LH'],
+ ['Pokémon','Lavender Town','Pokémon Red and Blue','Theme',7,'Eerie repeated high notes over shifting harmony'],
+ ['Pokémon','Wild Pokémon battle','Pokémon Red and Blue','Theme',10,'Fast chromatic runs over a driving LH'],
+ ['Pokémon','Gym Leader battle','Pokémon Red and Blue','Theme',11,'Driving rhythm and tight hand coordination'],
+ ['Pokémon','Hall of Fame','Pokémon Red and Blue','Fanfare',12,'A full victory fanfare, played big'],
+ ['Castlevania','Vampire Killer','Castlevania','Theme',10,'A minor-key melody over driving LH octaves'],
+ ['Castlevania','Bloody Tears',"Castlevania II: Simon's Quest",'Theme',11,'Minor-key LH arpeggios under a soaring melody'],
+ ['Castlevania','Beginning',"Castlevania III: Dracula's Curse",'Theme',12,'A fast minor-key melody with LH drive'],
+ ['Metroid','Item acquisition fanfare','Metroid','Fanfare',2,'A short, mysterious fanfare'],
+ ['Metroid','Brinstar','Metroid','Theme',6,'An upbeat melody over a repeating LH pattern'],
+ ['Metroid','Phendrana Drifts','Metroid Prime','Theme',9,'Flowing arpeggios and lush chords with pedal'],
+ ['Metroid','Upper Brinstar','Super Metroid','Theme',10,'Atmospheric chords under an adventurous melody'],
+ ['EarthBound','Your Sanctuary melodies','EarthBound','Jingle',2,'Eight short melodies to learn one at a time'],
+ ['EarthBound','Onett','EarthBound','Theme',5,'An upbeat melody over a bouncy LH'],
+ ['EarthBound','Pollyanna (I Believe in You)','EarthBound Beginnings','Theme',7,'A warm, hopeful melody over moving chords'],
+ ['EarthBound','Smiles and Tears','EarthBound','Theme',12,'A heartfelt melody with full voicings'],
+ ['Donkey Kong','Arcade intro jingle','Donkey Kong (arcade)','Jingle',1,'A short climbing jingle to find by ear'],
+ ['Donkey Kong','DK Island Swing','Donkey Kong Country','Theme',8,'Swing feel and syncopated hits'],
+ ['Donkey Kong','Aquatic Ambience','Donkey Kong Country','Theme',9,'Slow, lush extended chords with pedal'],
+ ['Donkey Kong','Stickerbush Symphony','Donkey Kong Country 2','Theme',9,'Floating chords over a steady pulse'],
+ ['Banjo-Kazooie','Jiggy jingle','Banjo-Kazooie','Fanfare',2,'A bright little fanfare, triads in time'],
+ ['Banjo-Kazooie','Spiral Mountain','Banjo-Kazooie','Theme',4,'A bouncy melody over LH roots and triads'],
+ ['Banjo-Kazooie','Treasure Trove Cove','Banjo-Kazooie','Theme',7,'Calypso-style syncopation'],
+ ['Banjo-Kazooie','Freezeezy Peak','Banjo-Kazooie','Theme',8,'A festive, bouncy groove'],
+ ['Banjo-Kazooie',"Gobi's Valley",'Banjo-Kazooie','Theme',11,'A desert-flavoured melody and rhythm']
+];
+const NODES = [];
+for (let k = 0; k < 3; k++) { for (let j = 1; j <= 4; j++) NODES.push('w' + (4 * k + j)); NODES.push('b' + (k + 1)); }
+
+/* ---------- state ---------- */
+const KEY = 'piano-quest-v1';
+const fresh = () => ({v:1,xp:0,done:{},awards:{},sessions:[],practice:{date:'',steps:[0,0,0,0,0]},stepsTotal:0,best:0,keys:{best:0,perfect:0,perfectBlack:0},chords:{total:0,sevenths:0},vault:{},fanfares:0,trophies:[],metro:{bpm:80,mode:'all',beats:4},review:{date:'',ids:[],done:[],awarded:false},wk:{id:'',c:{},done:false},freezes:0,frozen:[],ear:{correct:0,best:0},wkDone:0,reviewsTotal:0,heard:0,paClean:0,paDone:0,sens:5,updated:0});
+function norm(r) {
+  const f = fresh();
+  if (!r || typeof r !== 'object') return f;
+  const o = Object.assign(f, r);
+  o.done = Object.assign({}, r.done || {}); o.awards = Object.assign({}, r.awards || {});
+  o.sessions = Array.isArray(r.sessions) ? r.sessions.filter(x => typeof x === 'string') : [];
+  o.practice = Object.assign(fresh().practice, r.practice || {});
+  if (!Array.isArray(o.practice.steps) || o.practice.steps.length !== 5) o.practice.steps = [0,0,0,0,0];
+  o.keys = Object.assign(fresh().keys, r.keys || {}); o.chords = Object.assign(fresh().chords, r.chords || {});
+  o.trophies = Array.isArray(r.trophies) ? r.trophies.filter(x => typeof x === 'string') : [];
+  o.vault = Object.assign({}, r.vault || {}); o.fanfares = Number(o.fanfares) || 0;
+  o.metro = Object.assign(fresh().metro, r.metro || {}); o.metro.bpm = Math.min(200, Math.max(40, Number(o.metro.bpm) || 80));
+  o.review = Object.assign(fresh().review, r.review || {}); if (!Array.isArray(o.review.ids) || !Array.isArray(o.review.done)) o.review = fresh().review;
+  o.wk = Object.assign(fresh().wk, r.wk || {}); o.wk.c = Object.assign({}, (r.wk && r.wk.c) || {});
+  o.frozen = Array.isArray(r.frozen) ? r.frozen.filter(x => typeof x === 'string') : []; o.freezes = Math.min(2, Math.max(0, Number(o.freezes) || 0));
+  o.ear = Object.assign(fresh().ear, r.ear || {}); o.wkDone = Number(o.wkDone) || 0; o.reviewsTotal = Number(o.reviewsTotal) || 0; o.heard = Number(o.heard) || 0; o.paClean = Number(o.paClean) || 0; o.paDone = Number(o.paDone) || 0; o.sens = Math.min(10, Math.max(1, Number(o.sens) || 5));
+  o.xp = Math.max(0, Number(o.xp) || 0); o.updated = Number(o.updated) || 0;
+  return o;
+}
+let state = fresh();
+const pad = n => String(n).padStart(2, '0');
+const fmt = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const today = () => fmt(new Date());
+const shift = (s, n) => { const [y, m, d] = s.split('-').map(Number); return fmt(new Date(y, m - 1, d + n)); };
+const rand = n => Math.floor(Math.random() * n);
+function bestRun() { const S = new Set(state.sessions), F = new Set(state.frozen || []), ds = [...S].sort(); if (!ds.length) return 0; let d = ds[0], run = 0, best = 0; const end = today(); for (let g = 0; g < 2000 && d <= end; g++) { if (S.has(d)) { run++; best = Math.max(best, run); } else if (!F.has(d)) run = 0; d = shift(d, 1); } return best; }
+function streak() { const S = new Set(state.sessions), F = new Set(state.frozen || []); let d = today(); if (!S.has(d)) d = shift(d, -1); let c = 0; while (S.has(d) || F.has(d)) { if (S.has(d)) c++; d = shift(d, -1); } return c; }
+const need = l => 100 + (l - 1) * 50;
+function lvl(x) { let l = 1, r = x; while (r >= need(l)) { r -= need(l); l++; } return {l, r, n: need(l)}; }
+
+/* ---------- saving ---------- */
+let ref = null, saving = false, again = false, saveT = null;
+const setSync = t => { $('#sync').textContent = t; };
+function save() {
+  state.updated = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  clearTimeout(saveT); saveT = setTimeout(push, 800);
+}
+async function push() {
+  if (!ref) return;
+  if (saving) { again = true; return; }
+  saving = true;
+  try { await ref.set(JSON.parse(JSON.stringify(state))); setSync('Saved to your account, so it follows you to other devices.'); }
+  catch (e) { setSync('Saved on this device only. Your account could not be reached.'); }
+  saving = false;
+  if (again) { again = false; push(); }
+}
+function connect() { setSync('Saved on this device. Download a backup now and then so you never lose your progress.'); }
+
+/* ---------- sound ---------- */
+let ac = null, micLive = false;
+// iPhone: 'playback' lets the notes sound with the silent switch on; while the microphone listens, WebKit picks the mode itself
+function audioMode() { try { const s = navigator.audioSession, t = micLive ? 'auto' : 'playback'; if (s && s.type !== t) s.type = t; } catch (e) {} }
+function ctx() {
+  if (!ac) { audioMode(); try { ac = new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'interactive'}); } catch (e) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e2) { ac = null; } } }
+  // iOS leaves the context 'suspended' or 'interrupted' after a call, Siri or switching apps
+  if (ac && ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {});
+  return ac;
+}
+// wake the sound up on the first touch, so the first key you press is not late
+function unlockAudio() {
+  const a = ctx(); if (!a) return;
+  try { const b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(0); } catch (e) {}
+  if (a.state === 'running') ['pointerdown', 'touchend', 'keydown'].forEach(t => removeEventListener(t, unlockAudio, true));
+}
+['pointerdown', 'touchend', 'keydown'].forEach(t => addEventListener(t, unlockAudio, true));
+let quietUntil = 0;
+function tone(m, at = 0, dur = 1.4, vol = .2) {
+  const a = ac; if (!a) return;
+  quietUntil = Math.max(quietUntil, performance.now() + (at + Math.min(dur, 1.1)) * 1000 + 160);
+  const t = a.currentTime + at, f = 440 * 2 ** ((m - 69) / 12);
+  const g = a.createGain(), lp = a.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = Math.min(9000, f * 7);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  g.connect(lp); lp.connect(a.destination);
+  const os = [];
+  [['triangle', 1, 1], ['sine', 2, .3], ['sine', 3, .1]].forEach(([type, mul, amp]) => {
+    const o = a.createOscillator(), og = a.createGain();
+    o.type = type; o.frequency.value = f * mul; og.gain.value = amp;
+    o.connect(og); og.connect(g); o.start(t); o.stop(t + dur + .05); os.push(o);
+  });
+  // rel(): let go of the key, the note fades out like a piano damper
+  return {rel(d = 0) { const now = a.currentTime + d; if (now >= t + dur) return; try {
+    if (g.gain.cancelAndHoldAtTime) g.gain.cancelAndHoldAtTime(now); else { g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(Math.max(g.gain.value, .0001), now); }
+    g.gain.setTargetAtTime(.0001, now, .08); os.forEach(o => { try { o.stop(now + .6); } catch (e) {} }); } catch (e) {} }};
+}
+const fanfare = () => [[56,60,63],[58,62,65],[60,64,67,72]].forEach((ch, i) => ch.forEach(m => tone(m, i * .16, i === 2 ? 1.3 : .32, .09)));
+const chime = () => { tone(72, 0, .7, .14); tone(79, .14, .9, .14); };
+
+/* ---------- game logic ---------- */
+function toastUndo(msg, fn) {
+  document.querySelectorAll('.toast.undo').forEach(x => x.remove());
+  const t = document.createElement('div'); t.className = 'toast undo'; t.innerHTML = '<span></span><button class="btn">Undo</button>'; t.firstChild.textContent = msg;
+  let used = false; t.querySelector('button').addEventListener('click', () => { if (used) return; used = true; t.remove(); fn(); toast('Undone'); });
+  trimToasts(); $('#toasts').append(t); setTimeout(() => t.remove(), 6000);
+}
+function trimToasts() { const box = $('#toasts'); while (box.children.length > 2) { const old = [...box.children].find(x => !x.classList.contains('undo')) || box.firstElementChild; old.remove(); } }
+function toast(msg, gold) { trimToasts(); const t = document.createElement('div'); t.className = 'toast' + (gold ? ' gold' : ''); t.textContent = msg; $('#toasts').append(t); setTimeout(() => t.remove(), 3000); }
+function addXP(n) {
+  const b = lvl(state.xp).l; state.xp = Math.max(0, state.xp + n); const a = lvl(state.xp).l;
+  if (a > b) { toast('Level up! You reached level ' + a, true); fanfare(); buzz.win(); }
+}
+function isDone(k) {
+  const n = +k.slice(1);
+  return k[0] === 'w' ? WEEKS[n - 1].q.every((_, i) => state.done[`w${n}-${i}`]) : BOSSES[n - 1].hp.every((_, i) => state.done[`b${n}-${i}`]);
+}
+function isOpen(k) {
+  const n = +k.slice(1);
+  if (k[0] === 'b') return isDone('w' + 4 * n);
+  if (n === 1) return true;
+  return (n - 1) % 4 ? isDone('w' + (n - 1)) : isDone('b' + (n - 1) / 4);
+}
+const current = () => NODES.find(k => !isDone(k)) || 'b3';
+const vaultCount = () => VAULT.filter((_, i) => state.vault['v' + i]).length;
+const seriesDone = s => VAULT.every((t, i) => t[0] !== s || state.vault['v' + i]);
+const songCount = () => WEEKS.filter(w => state.done[`w${w.n}-${w.q.findIndex(q => q[0] === 'Game tune')}`]).length;
+const TROPHIES = [
+ ['first','First note','Finish your first practice step',() => state.stepsTotal > 0],
+ ['session','Opening night','Finish a full practice session',() => state.sessions.length > 0],
+ ['s3','On a roll','Reach a 3-day streak',() => bestRun() >= 3],
+ ['s7','Week warrior','Reach a 7-day streak',() => bestRun() >= 7],
+ ['s30','Unstoppable','Reach a 30-day streak',() => bestRun() >= 30],
+ ['w1','Out of the house','Clear Week 1',() => isDone('w1')],
+ ['b1','Triads tamed','Defeat Major Minor',() => isDone('b1')],
+ ['b2','Seventh heaven','Defeat Count Seventh',() => isDone('b2')],
+ ['b3','Jazz hands','Defeat the Rootless Phantom',() => isDone('b3')],
+ ['keys','Key master','Score 10 out of 10 in Key Finder',() => state.keys.perfect > 0],
+ ['keysb','Into the dark','Score 10 out of 10 with black keys on',() => state.keys.perfectBlack > 0],
+ ['c25','Chord smith','Build 25 chords correctly',() => state.chords.total >= 25],
+ ['c7','Seventh sense','Build 10 seventh chords',() => state.chords.sevenths >= 10],
+ ['songs3','Collector','Collect 3 game tunes',() => songCount() >= 3],
+ ['songs12','Full soundtrack','Collect all 12 game tunes',() => songCount() >= 12],
+ ['v5','Vault raider','Learn 5 bonus tracks from the vault',() => vaultCount() >= 5],
+ ['v20','Treasure hunter','Learn 20 bonus tracks',() => vaultCount() >= 20],
+ ['jing','Jingle collector','Learn 6 jingles or fanfares from the vault',() => VAULT.filter((t, i) => t[3] !== 'Theme' && state.vault['v' + i]).length >= 6],
+ ['fan5','Fanfare maker','Build 5 fanfare cadences in Chord Builder',() => state.fanfares >= 5],
+ ['pkmn','Kanto conductor','Learn all nine Pokémon tracks',() => seriesDone('Pokémon')],
+ ['night','Night hunter','Learn all three Castlevania tracks',() => seriesDone('Castlevania')],
+ ['series','Series complete','Learn every vault track from any one series',() => SERIES.some(seriesDone)],
+ ['ear25','Golden ears','Answer 25 ear-training questions correctly',() => state.ear.correct >= 25],
+ ['wk1','Challenger','Complete a weekly challenge',() => state.wkDone >= 1],
+ ['rev5','Never forget','Finish five 5-minute reviews',() => state.reviewsTotal >= 5],
+ ['heard','I hear you','Get a chord right by playing it on your real piano',() => state.heard >= 1],
+ ['pa1','Play-along star','Finish a play-along tune with no slips',() => state.paClean >= 1],
+ ['lv5','Level 5','Reach level 5',() => lvl(state.xp).l >= 5],
+ ['lv10','Level 10','Reach level 10',() => lvl(state.xp).l >= 10]
+];
+function checkTrophies() {
+  state.trophies = state.trophies.filter(id => { const t = TROPHIES.find(x => x[0] === id); return t && t[3](); });
+  TROPHIES.forEach(([id, name, , test]) => { if (!state.trophies.includes(id) && test()) { state.trophies.push(id); toast('Trophy unlocked: ' + name, true); } });
+}
+function toggle(id) {
+  const key = id.split('-')[0];
+  if (!isOpen(key)) return;
+  const on = !state.done[id], pts = key[0] === 'w' ? 20 : 30;
+  if (on) state.done[id] = true; else delete state.done[id];
+  addXP(on ? pts : -pts);
+  if (on) tone(84, 0, .25, .1);
+  bump('quests', on ? 1 : -1);
+  if (!on && state.awards[key] && !isDone(key)) { delete state.awards[key]; addXP(key[0] === 'w' ? -100 : -300); }
+  if (on) { const n = +key.slice(1), i = +id.split('-')[1]; toastUndo(key[0] === 'w' ? `Done: Week ${n} · ${WEEKS[n - 1].q[i][0]}` : `Hit ${i + 1} landed on ${BOSSES[n - 1].name}`, () => toggle(id)); }
+  if (isDone(key) && !state.awards[key]) {
+    state.awards[key] = 1;
+    const n = +key.slice(1);
+    if (key[0] === 'w') { addXP(100); toast(`Week ${n} cleared! +100 XP`, true); }
+    else { addXP(300); toast(`${BOSSES[n - 1].name} defeated! +300 XP`, true); }
+    fanfare();
+  }
+  checkTrophies(); save(); renderAll();
+}
+
+/* ---------- HUD ---------- */
+function renderHUD() {
+  const L = lvl(state.xp), s = streak();
+  $('#lv').textContent = 'Lv ' + L.l;
+  $('#xpbar').style.width = (L.r / L.n * 100) + '%';
+  $('#xptxt').textContent = `${L.r} / ${L.n} XP to level ${L.l + 1}`;
+  $('#streak').textContent = s;
+  $('#streakwrap').setAttribute('aria-label', `${s}-day practice streak`);
+}
+
+/* ---------- map ---------- */
+const map = $('#wmap');
+let sel = null;
+function castle(s, fill, done) {
+  const w = s * 2.2, h = s * 2.1, x = -w / 2, y = -h / 2 + 4, c = w / 5, d = s * .45;
+  return `<line x1="0" y1="${y + d}" x2="0" y2="${y - s * 1.1}" stroke="#15131f" stroke-width="3"/>` +
+    `<path d="M0 ${y - s * 1.1} l${s * .9} ${s * .3} l${-s * .9} ${s * .3}Z" fill="${done ? 'var(--gold)' : 'var(--red)'}" stroke="#15131f" stroke-width="2" stroke-linejoin="round"/>` +
+    `<path d="M${x} ${y + h}V${y}h${c}v${d}h${c}v${-d}h${c}v${d}h${c}v${-d}h${c}V${y + h}Z" fill="${fill}" stroke="#15131f" stroke-width="3" stroke-linejoin="round"/>` +
+    `<path d="M${-s * .35} ${y + h}v${-s * .55}a${s * .35} ${s * .35} 0 0 1 ${s * .7} 0v${s * .55}Z" fill="#15131f"/>`;
+}
+function drawMap() {
+  const W = map.clientWidth; if (!W) return;
+  const narrow = W < 520, BH = narrow ? 160 : 190, H = BH * 3, m = narrow ? 34 : 54, r = narrow ? 18 : 22, s = narrow ? 15 : 19, cur = current();
+  map.style.height = H + 'px';
+  const pts = NODES.map((k, i) => { const b = Math.floor(i / 5), j = i % 5; let x = m + j * (W - 2 * m) / 4; if (b % 2) x = W - x; return {k, x, y: b * BH + BH * .6 + (j % 2 ? -1 : 1) * BH * .12}; });
+  let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  let g = '';
+  const BG = ['var(--w1)', 'var(--w2)', 'var(--w3)'];
+  for (let b = 0; b < 3; b++) {
+    const y0 = b * BH;
+    g += `<rect x="0" y="${y0}" width="${W}" height="${BH}" fill="${BG[b]}"/>`;
+    if (b === 0) {
+      g += `<ellipse cx="${W * .2}" cy="${y0 + BH * 1.04}" rx="${W * .38}" ry="${BH * .34}" fill="#000" opacity=".12"/><ellipse cx="${W * .82}" cy="${y0 + BH * 1.06}" rx="${W * .42}" ry="${BH * .38}" fill="#000" opacity=".09"/>`;
+      [W * .62, W * .86].forEach(cx => { const cy = y0 + 24 + rnd() * 10; g += `<g fill="#fff" opacity=".92"><ellipse cx="${cx}" cy="${cy}" rx="24" ry="9"/><ellipse cx="${cx + 10}" cy="${cy - 6}" rx="13" ry="9"/></g>`; });
+    } else if (b === 1) {
+      g += `<circle cx="${W - 46}" cy="${y0 + 34}" r="17" fill="#fff3b0"/><path d="M0 ${y0 + BH}Q${W * .25} ${y0 + BH * .7} ${W * .5} ${y0 + BH}T${W} ${y0 + BH}Z" fill="#000" opacity=".1"/>`;
+    } else {
+      for (let i = 0; i < 28; i++) g += `<circle cx="${(rnd() * W).toFixed(1)}" cy="${(y0 + 40 + rnd() * BH * .35).toFixed(1)}" r="${(.8 + rnd() * 1.6).toFixed(1)}" fill="#ffe9a3"/>`;
+      let x = 0; while (x < W) { const bw = 24 + rnd() * 40, bh = 16 + rnd() * 44; g += `<rect x="${x.toFixed(1)}" y="${(y0 + BH - bh).toFixed(1)}" width="${(bw - 3).toFixed(1)}" height="${bh.toFixed(1)}" fill="#000" opacity=".24"/>`; x += bw; }
+      g += `<circle cx="${W - 44}" cy="${y0 + 32}" r="14" fill="#fff3b0"/><circle cx="${W - 38}" cy="${y0 + 27}" r="12" fill="var(--w3)"/>`;
+    }
+  }
+  const d = 'M' + pts.map(p => p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join('L');
+  g += `<path d="${d}" fill="none" stroke="#15131f" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#fff4c9" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="0.1 12"/>`;
+  for (let b = 0; b < 3; b++) g += `<text class="bl" x="16" y="${b * BH + 28}">World ${b + 1} · ${WORLDS[b]}</text>`;
+  pts.forEach(p => {
+    const done = isDone(p.k), open = isOpen(p.k), n = +p.k.slice(1), isSel = p.k === (sel || cur);
+    const fill = done ? 'var(--gold)' : open ? '#ffffff' : '#c3c7d6';
+    const label = p.k[0] === 'w' ? `Week ${n}: ${WEEKS[n - 1].t}` : `Boss: ${BOSSES[n - 1].name}`;
+    const inner = p.k[0] === 'w' ? `<circle r="${r}" fill="${fill}" stroke="#15131f" stroke-width="3"/><text class="nn" y="${(r * .34).toFixed(1)}">${n}</text>` : castle(s, fill, done);
+    g += `<g data-k="${p.k}" role="button" tabindex="0" aria-label="${label}, ${done ? 'cleared' : open ? 'open' : 'locked'}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="${p.k === cur ? 'cur' : ''}">${isSel ? `<circle r="${r + 8}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="5 5"/>` : ''}${inner}<circle r="${r + 12}" fill="transparent"/></g></g>`;
+  });
+  map.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="false">${g}</svg>`;
+}
+function pick(el) { if (!el) return; sel = el.dataset.k; drawMap(); renderDetail(); if (innerWidth < 900) $('#detail').scrollIntoView({block: 'start'}); }
+map.addEventListener('click', e => pick(e.target.closest('[data-k]')));
+map.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e.target.closest('[data-k]')); } });
+const mapRO = new ResizeObserver(() => drawMap()); mapRO.observe(map);
+
+function nextBtn(k) { const i = NODES.indexOf(k); if (i >= NODES.length - 1) return ''; const nk = NODES[i + 1]; return `<button class="btn" data-go="${nk}">Next: ${nk[0] === 'w' ? 'Week ' + nk.slice(1) : 'Boss fight'}</button>`; }
+function renderDetail() {
+  const k = sel || current(), n = +k.slice(1), open = isOpen(k), done = isDone(k), el = $('#detail');
+  const row = (id, kind, txt, pts) => { const on = !!state.done[id]; return `<li class="q${on ? ' on' : ''}"><button class="box" data-t="${id}" aria-pressed="${on}" aria-label="Mark done: ${kind}" ${open ? '' : 'disabled'}></button><button class="qi" data-g="${id}"><span class="txt"><b>${kind}</b>${txt}</span><span class="more">How to do it ›</span></button><span class="pts">+${pts}</span></li>`; };
+  if (k[0] === 'w') {
+    const w = WEEKS[n - 1], wi = Math.floor((n - 1) / 4), cnt = w.q.filter((_, i) => state.done[`w${n}-${i}`]).length;
+    const why = (n - 1) % 4 ? `Week ${n - 1}` : `the World ${(n - 1) / 4} boss`;
+    el.innerHTML = `<span class="chip c${wi}">World ${wi + 1} · ${WORLDS[wi]}</span><h2>Week ${n}: ${w.t}</h2><p class="sub">${cnt} of ${w.q.length} quests done. Tick each one once you have done it at the piano: +20 XP each, +100 for clearing the week.</p>` +
+      (open ? '' : `<p class="lock">Locked. Clear ${why} first.</p>`) +
+      `<ul class="quests">${w.q.map(([kind, txt], i) => row(`w${n}-${i}`, kind, txt, 20)).join('')}</ul>` +
+      (done ? `<div class="banner"><span>Week cleared!</span>${nextBtn(k)}</div>` : '') +
+      (() => { const v = VAULT.filter(t => t[4] === n); return v.length ? `<p class="sub" style="margin:14px 0 0">Vault tracks that open this week: ${v.map(t => t[1] + ' (' + t[0] + ')').join(', ')}. <a href="#vault" style="color:inherit;font-weight:800">Open the vault</a></p>` : ''; })();
+  } else {
+    const b = BOSSES[n - 1], hits = b.hp.filter((_, i) => state.done[`b${n}-${i}`]).length;
+    el.innerHTML = `<span class="chip c${n - 1}">World ${n} boss</span><h2>${b.name}</h2><p class="sub">${b.line}</p>` +
+      `<div class="hp" role="img" aria-label="${b.hp.length - hits} of ${b.hp.length} hit points left">${b.hp.map((_, i) => `<i class="${state.done[`b${n}-${i}`] ? 'off' : ''}"></i>`).join('')}</div>` +
+      `<p class="sub">Land a hit by passing each checkpoint at the piano: +30 XP per hit, +300 for the win.</p>` +
+      (open ? '' : `<p class="lock">Locked. Clear Week ${4 * n} first.</p>`) +
+      `<ul class="quests">${b.hp.map((txt, i) => row(`b${n}-${i}`, 'Hit ' + (i + 1), txt, 30)).join('')}</ul>` +
+      (done ? `<div class="banner"><span>Boss defeated!</span>${nextBtn(k)}</div>` : '');
+  }
+}
+$('#detail').addEventListener('click', e => {
+  const q = e.target.closest('[data-t]'); if (q && !q.disabled) { toggle(q.dataset.t); return; }
+  const gi = e.target.closest('[data-g]'); if (gi) { openQuest(gi.dataset.g, gi); return; }
+  const g = e.target.closest('[data-go]'); if (g) { sel = g.dataset.go; drawMap(); renderDetail(); }
+});
+
+/* ---------- practice ---------- */
+let timer = null, tick = null;
+const mmss = s => Math.floor(s / 60) + ':' + pad(s % 60);
+function curWeek() { const k = current(), n = +k.slice(1); return k[0] === 'w' ? n : 4 * n; }
+function renderPractice() {
+  const t = today();
+  if (state.practice.date !== t) state.practice = {date: t, steps: [0,0,0,0,0]};
+  const k = current(), n = curWeek(), w = WEEKS[n - 1], ps = state.practice.steps, cnt = ps.filter(Boolean).length;
+  $('#pweek').textContent = k[0] === 'b' ? `Boss fight: ${BOSSES[+k.slice(1) - 1].name}` : `Week ${n}: ${w.t}`;
+  $('#pbar').style.width = (cnt / 5 * 100) + '%';
+  $('#pcount').textContent = `${cnt} of 5 steps · +10 XP each, +50 for the full session`;
+  const pd = $('#pdone'); pd.hidden = !state.sessions.includes(t); pd.textContent = `Session complete! Streak: ${streak()} day${streak() === 1 ? '' : 's'}. See you tomorrow.`;
+  $('#steps').innerHTML = ROUTINE.map(([name, min, desc], i) => {
+    const on = !!ps[i], run = timer && timer.i === i, txt = i === 4 ? w.q.find(q => q[0] === 'Game tune')[1] : desc;
+    const ctl = on ? `<strong>Done · +10 XP</strong><button class="btn" data-u="${i}">Undo</button><button class="btn" data-h="${i}">How to</button>` : `<span class="clock" id="clk${i}">${mmss(run ? timer.left : min * 60)}</span><button class="btn" data-s="${i}">${run && !timer.paused ? 'Pause' : run ? 'Resume' : 'Start'}</button><button class="btn go" data-d="${i}">Done</button><button class="btn" data-h="${i}">How to</button>`;
+    return `<li class="step${on ? ' done' : ''}"><span class="no">${on ? '✓' : i + 1}</span><div><h3>${name} <small>${min} min</small></h3><p>${txt}</p><div class="row">${ctl}</div></div></li>`;
+  }).join('');
+  const days = []; for (let i = 27; i >= 0; i--) days.push(shift(t, -i));
+  const set = new Set(state.sessions);
+  $('#cal').innerHTML = days.slice(0, 7).map(d => { const [y, mo, dd] = d.split('-').map(Number); return `<b>${'SMTWTFS'[new Date(y, mo - 1, dd).getDay()]}</b>`; }).join('') +
+    days.map(d => `<span class="${set.has(d) ? 'on' : (state.frozen || []).includes(d) ? 'ice' : ''}${d === t ? ' today' : ''}" title="${d}"></span>`).join('');
+  $('#pstats').innerHTML = [[streak(), 'day streak'], [bestRun(), 'best streak'], [state.sessions.length, 'sessions'], [state.xp, 'total XP']].map(([v, l]) => `<div class="stat"><strong>${v}</strong><span>${l}</span></div>`).join('');
+}
+function startStep(i) {
+  ctx();
+  if (timer && timer.i === i) { timer.paused = !timer.paused; if (!timer.paused) timer.end = Date.now() + timer.left * 1000; renderPractice(); return; }
+  const secs = ROUTINE[i][1] * 60;
+  timer = {i, left: secs, end: Date.now() + secs * 1000, paused: false};
+  clearInterval(tick);
+  tick = setInterval(() => {
+    if (!timer || timer.paused) return;
+    timer.left = Math.max(0, Math.round((timer.end - Date.now()) / 1000));
+    const c = document.getElementById('clk' + timer.i); if (c) c.textContent = mmss(timer.left);
+    if (timer.left <= 0) { const j = timer.i; timer = null; clearInterval(tick); chime(); doneStep(j); }
+  }, 250);
+  renderPractice();
+}
+function doneStep(i) {
+  ctx();
+  const ps = state.practice.steps; if (ps[i]) return;
+  if (timer && timer.i === i) { timer = null; clearInterval(tick); }
+  ps[i] = 1; state.stepsTotal = (state.stepsTotal || 0) + 1; addXP(10); tone(79, 0, .3, .1);
+  const t = today();
+  if (ps.every(Boolean) && !state.sessions.includes(t)) {
+    state.sessions.push(t); if (state.sessions.length > 500) state.sessions = state.sessions.slice(-500);
+    addXP(50);
+    toast(`Session complete! +50 XP · ${streak()}-day streak`, true); fanfare();
+  }
+  toastUndo(`Done: ${ROUTINE[i][0]}`, () => undoStep(i));
+  checkWeek();
+  checkTrophies(); save(); renderAll();
+}
+function undoStep(i) {
+  const ps = state.practice.steps; if (!ps[i]) return;
+  ps[i] = 0; state.stepsTotal = Math.max(0, (state.stepsTotal || 0) - 1); addXP(-10);
+  const k = state.sessions.indexOf(today());
+  if (k >= 0) { state.sessions.splice(k, 1); addXP(-50); }
+  checkTrophies(); save(); renderAll();
+}
+$('#steps').addEventListener('click', e => { const s = e.target.closest('[data-s]'), d = e.target.closest('[data-d]'), h = e.target.closest('[data-h]'), u = e.target.closest('[data-u]'); if (s) startStep(+s.dataset.s); if (d) doneStep(+d.dataset.d); if (u) undoStep(+u.dataset.u); if (h) openStep(+h.dataset.h, h); });
+
+/* ---------- games ---------- */
+const kb = $('#kb');
+let game = 'keys', showNames = true, withBlack = false, kbLo = 0;
+let kf = {on: false};
+const cb = {mode: 'triads', target: null, sel: new Set(), revealed: false, run: 0, msg: '', busy: false};
+const LET = ['C','D','E','F','G','A','B'], LPC = [0,2,4,5,7,9,11];
+const MAJ = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'], MIN = ['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'];
+const QUAL = {
+  maj: {iv:[0,4,7],dg:[0,2,4],suf:'',roots:MAJ,desc:'Major triad: root, up 4 half steps, up 3 more'},
+  min: {iv:[0,3,7],dg:[0,2,4],suf:'m',roots:MIN,desc:'Minor triad: root, up 3 half steps, up 4 more'},
+  maj7: {iv:[0,4,7,11],dg:[0,2,4,6],suf:'maj7',roots:MAJ,desc:'Major seventh: a major triad plus the note a half step below the root'},
+  dom7: {iv:[0,4,7,10],dg:[0,2,4,6],suf:'7',roots:['C','D','E♭','E','F','F♯','G','A♭','A','B♭','B'],desc:'Dominant seventh: a major triad plus the note a whole step below the root'},
+  m7: {iv:[0,3,7,10],dg:[0,2,4,6],suf:'m7',roots:MIN,desc:'Minor seventh: a minor triad plus the note a whole step below the root'},
+  hd: {iv:[0,3,6,10],dg:[0,2,4,6],suf:'m7♭5',roots:['C','C♯','D','D♯','E','F♯','G','G♯','A','B'],desc:'Half-diminished: root, up 3, up 3, up 4 half steps'}
+};
+function build(rs, q) {
+  const Q = QUAL[q], L = LET.indexOf(rs[0]), a = rs[1] === '♭' ? -1 : rs[1] === '♯' ? 1 : 0, rpc = (LPC[L] + a + 12) % 12;
+  const notes = Q.iv.map((iv, i) => { const l = (L + Q.dg[i]) % 7, tp = (rpc + iv) % 12, acc = ((tp - LPC[l] + 18) % 12) - 6; return LET[l] + (acc === -1 ? '♭' : acc === 1 ? '♯' : acc === -2 ? '𝄫' : acc === 2 ? '𝄪' : ''); });
+  return {sym: rs + Q.suf, desc: Q.desc, notes, pcs: Q.iv.map(iv => (rpc + iv) % 12), rpc, sev: Q.iv.length === 4};
+}
+const FAN_KEYS = ['C','D','E','F','G','A','B','B♭'];
+const nameAt = (l, pc) => { const acc = ((pc - LPC[l] + 18) % 12) - 6; return LET[l] + (acc === -1 ? '♭' : acc === 1 ? '♯' : ''); };
+function voice(t) { let m = 60 + t.rpc; if (m > 66) m -= 12; const out = [m]; for (let i = 1; i < t.pcs.length; i++) { m++; while (m % 12 !== t.pcs[i]) m++; out.push(m); } return out; }
+function newChord() {
+  if (cb.mode === 'fanfare') {
+    let k; do { k = FAN_KEYS[rand(FAN_KEYS.length)]; } while (cb.fan && cb.fan.key === k);
+    const L = LET.indexOf(k[0]), tpc = (LPC[L] + (k[1] === '♭' ? -1 : 0) + 12) % 12;
+    cb.fan = {key: k, step: 0, seq: [build(nameAt((L + 5) % 7, (tpc + 8) % 12), 'maj'), build(nameAt((L + 6) % 7, (tpc + 10) % 12), 'maj'), build(k, 'maj')]};
+    Object.assign(cb, {target: cb.fan.seq[0], sel: new Set(), revealed: false, msg: '', busy: false});
+    return;
+  }
+  const qs = cb.mode === 'triads' ? ['maj','min'] : ['maj7','dom7','m7','hd'];
+  let t; do { const q = qs[rand(qs.length)], R = QUAL[q].roots; t = build(R[rand(R.length)], q); } while (cb.target && t.sym === cb.target.sym);
+  Object.assign(cb, {target: t, sel: new Set(), revealed: false, msg: '', busy: false});
+}
+function renderKb() {
+  const W = kb.clientWidth; if (!W) return;
+  const lo = W < 560 ? 60 : 48, hi = W < 560 ? 77 : 84;
+  if (lo !== kbLo || !kb.childElementCount) {
+    kbLo = lo;
+    const whites = []; for (let m = lo; m <= hi; m++) if (WHITE.has(m % 12)) whites.push(m);
+    const ww = 100 / whites.length; let h = '';
+    whites.forEach((m, i) => { h += `<button class="k w" data-m="${m}" style="left:${i * ww}%;width:${ww}%" aria-label="${SH[m % 12]}"><span>${SH[m % 12]}</span></button>`; });
+    for (let m = lo; m < hi; m++) if (!WHITE.has(m % 12)) { const i = whites.indexOf(m - 1); h += `<button class="k b" data-m="${m}" style="left:${(i + 1) * ww - ww * .31}%;width:${ww * .62}%" aria-label="${SH[m % 12].replace('♯', ' sharp')} or ${FL[m % 12].replace('♭', ' flat')}"><span>${SH[m % 12]}<br>${FL[m % 12]}</span></button>`; }
+    kb.innerHTML = h;
+  }
+  paintKb();
+}
+function paintKb() {
+  kb.classList.toggle('names', game === 'chords' || game === 'play' || (game === 'ear' && ear.answered) || (game === 'keys' && showNames && !kf.on));
+  kb.querySelectorAll('.k').forEach(b => { const m = +b.dataset.m; b.classList.toggle('sel', (game === 'chords' && cb.sel.has(m)) || (game === 'play' && pa.i < PA[pa.song].notes.length && paTarget(m))); b.classList.toggle('ans', (game === 'chords' && cb.revealed && !!cb.target && cb.target.pcs.includes(m % 12)) || (game === 'ear' && ear.answered && !!ear.t && ear.t.pcs.includes(m % 12))); });
+}
+function flash(m, cls, ms) { const b = kb.querySelector(`[data-m="${m}"]`); if (!b) return; b.classList.add(cls); setTimeout(() => b.classList.remove(cls), ms); }
+function renderGame() {
+  $('#gk').setAttribute('aria-pressed', game === 'keys'); $('#gc').setAttribute('aria-pressed', game === 'chords'); $('#ge').setAttribute('aria-pressed', game === 'ear'); $('#gp').setAttribute('aria-pressed', game === 'play');
+  const opts = $('#opts'), btns = $('#gbtns'), ask = $('#ask'), hint = $('#hint'), sc = $('#gscore');
+  ask.classList.toggle('fan', game === 'chords' && cb.mode === 'fanfare');
+  if (game === 'play') {
+    const sg = PA[pa.song], nt = sg.notes;
+    opts.innerHTML = `<select class="pasel" id="pa-sel" aria-label="Choose a tune">${PA.map((x, i) => `<option value="${i}"${i === pa.song ? ' selected' : ''}>${x.t}</option>`).join('')}</select><button data-o="pastrict" aria-pressed="${pa.strict}">Exact octave</button>`;
+    if (pa.i >= nt.length) { ask.textContent = 'Done!'; hint.textContent = pa.msg; btns.innerHTML = '<button class="btn gold" data-a="parestart">Play it again</button>'; }
+    else { const n = nt[pa.i]; ask.textContent = bare(n); hint.textContent = pa.msg || (LI.on ? 'Play the gold key on your piano.' : 'Tap the gold key, or turn on Listen to my piano and play it for real.'); btns.innerHTML = '<button class="btn" data-a="parestart">Restart</button><button class="btn" data-a="pahear">Hear it</button>'; }
+    sc.innerHTML = `<div style="flex-basis:100%"><div class="pachips">${nt.map((n, i) => `<span class="${i < pa.i ? 'did' : i === pa.i ? 'now' : ''}">${bare(n)}</span>`).join('')}</div><p class="sub" style="margin:8px 0 0">${pa.i} of ${nt.length} · ${pa.miss} slips · ${sg.src}</p></div>`;
+    paintKb(); return;
+  }
+  if (game === 'ear') {
+    opts.innerHTML = `<button data-o="etriads" aria-pressed="${ear.mode === 'triads'}">Major or minor</button><button data-o="esevenths" aria-pressed="${ear.mode === 'sevenths'}">Seventh chords</button><button data-o="earp" aria-pressed="${ear.arp}">Broken chord</button>`;
+    if (!ear.t) newEar(false);
+    ask.textContent = ear.answered ? ear.t.sym : '?';
+    hint.textContent = ear.msg || 'Press Play, listen closely, then pick what you heard.';
+    const qs = ear.mode === 'triads' ? ['maj', 'min'] : ['maj7', 'dom7', 'm7', 'hd'];
+    btns.innerHTML = `<button class="btn" data-a="eplay">${ear.played ? 'Play again' : 'Play'}</button>` + (ear.answered ? '<button class="btn gold" data-a="enext">Next chord</button>' : `<div class="answers">${qs.map(q => `<button class="btn" data-a="ans" data-q="${q}">${QNAME[q]}</button>`).join('')}</div>`);
+    sc.innerHTML = `<span>${ear.run} in a row</span><span>Best ${state.ear.best}</span><span>${state.ear.correct} correct</span>`;
+    paintKb(); return;
+  }
+  if (game === 'keys') {
+    opts.innerHTML = `<button data-o="names" aria-pressed="${showNames}">Show names</button><button data-o="black" aria-pressed="${withBlack}">Black keys too</button>`;
+    if (kf.on) {
+      ask.textContent = kf.name; hint.textContent = LI.on ? 'Play that key on your piano, in any octave.' : 'Tap that key, in any octave.';
+      btns.innerHTML = '<button class="btn" data-a="stop">Stop</button>';
+      sc.innerHTML = `<span>Round ${kf.round} of 10</span><span>${kf.correct} correct</span>`;
+    } else {
+      ask.textContent = kf.result || 'Key Finder';
+      hint.textContent = kf.note || 'Free play: tap any key to hear it and see its name. Start a round to test yourself with names hidden.';
+      btns.innerHTML = '<button class="btn gold" data-a="start">Start a round of 10</button>';
+      sc.innerHTML = `<span>Best: ${state.keys.best} / 10</span><span>Perfect rounds: ${state.keys.perfect}</span>`;
+    }
+  } else {
+    const locked = !isOpen('w5');
+    if (locked && cb.mode === 'sevenths') { cb.mode = 'triads'; cb.target = null; }
+    opts.innerHTML = `<button data-o="triads" aria-pressed="${cb.mode === 'triads'}">Triads</button><button data-o="sevenths" aria-pressed="${cb.mode === 'sevenths'}" ${locked ? 'disabled' : ''}>Sevenths${locked ? ' · World 2' : ''}</button><button data-o="fanfare" aria-pressed="${cb.mode === 'fanfare'}">Fanfares</button>`;
+    if (!cb.target) newChord();
+    if (cb.mode === 'fanfare') {
+      const f = cb.fan;
+      ask.innerHTML = f.seq.map((c, i) => `<span class="${i < f.step ? 'did' : i === f.step ? 'now' : 'todo'}">${c.sym}</span>`).join('<span class="todo"> → </span>');
+      hint.textContent = cb.msg || `Fanfare cadence in ${f.key}: ♭VI – ♭VII – I. Build ${cb.target.sym} (major triad: root, up 4 half steps, up 3), then Check.`;
+    } else {
+      ask.textContent = cb.target.sym;
+      hint.textContent = cb.msg || cb.target.desc + (LI.on ? '. Play it on your piano, in any inversion.' : '. Tap its notes in any octave, then Check.');
+    }
+    btns.innerHTML = cb.revealed ? '<button class="btn gold" data-a="next">Next chord</button>' : '<button class="btn" data-a="play">Play</button><button class="btn" data-a="clear">Clear</button><button class="btn" data-a="show">Show me</button><button class="btn gold" data-a="check">Check</button>';
+    sc.innerHTML = `<span>${cb.run} in a row</span><span>${state.chords.total} chords built</span>`;
+  }
+  paintKb();
+}
+function nextKey() {
+  if (kf.round >= 10) { endKeys(); return; }
+  kf.round++;
+  const pool = kf.black ? [0,1,2,3,4,5,6,7,8,9,10,11] : [0,2,4,5,7,9,11];
+  let pc; do { pc = pool[rand(pool.length)]; } while (pc === kf.pc);
+  kf.pc = pc; kf.name = WHITE.has(pc) ? SH[pc] : (Math.random() < .5 ? SH[pc] : FL[pc]);
+  renderGame();
+}
+function endKeys() {
+  const secs = Math.round((Date.now() - kf.t0) / 1000), c = kf.correct, perfect = c === 10, xp = c * 2 + (perfect ? 20 : 0), black = kf.black;
+  state.keys.best = Math.max(state.keys.best, c);
+  if (perfect) { state.keys.perfect++; if (black) state.keys.perfectBlack++; fanfare(); bump('keys'); }
+  addXP(xp);
+  kf = {on: false, result: `${c} / 10`, note: `${secs} seconds · +${xp} XP${perfect ? ' · Perfect round!' : ''}`};
+  checkTrophies(); save(); renderAll();
+}
+function hit(m, piano, voiced) {
+  ctx(); if (!piano && !voiced) tone(m);
+  if (game === 'play') { paAnswer(m); return; }
+  if (game === 'keys') {
+    if (kf.on) {
+      if (kf.lock) return;
+      const ok = m % 12 === kf.pc; kf.lock = true;
+      if (ok) { kf.correct++; flash(m, 'ok', 360); buzz.ok(); }
+      else { buzz.bad(); flash(m, 'bad', 800); kb.querySelectorAll('.k').forEach(b => { if (+b.dataset.m % 12 === kf.pc) flash(+b.dataset.m, 'ok', 800); }); }
+      setTimeout(() => { if (kf.on) { kf.lock = false; nextKey(); } }, ok ? 400 : 950);
+    } else {
+      flash(m, 'lit', 500);
+      $('#hint').textContent = WHITE.has(m % 12) ? `That's ${SH[m % 12]}.` : `That's ${SH[m % 12]}, also called ${FL[m % 12]}.`;
+    }
+  } else if (game === 'ear') {
+    return;
+  } else if (piano) {
+    return;
+  } else if (!cb.revealed && !cb.busy) {
+    if (cb.sel.has(m)) cb.sel.delete(m); else cb.sel.add(m);
+    paintKb();
+  }
+}
+const held = new Map();
+kb.addEventListener('pointerdown', e => {
+  const b = e.target.closest('.k'); if (!b) return; e.preventDefault();
+  const m = +b.dataset.m; ctx(); const v = tone(m, 0, 2.8);
+  b.classList.add('down'); held.set(e.pointerId, {b, v, t: performance.now()});
+  hit(m, false, true);
+});
+// lift the finger: the key comes up and the note fades (a quick tap still rings for a moment)
+const letGo = e => { const h = held.get(e.pointerId); if (!h) return; held.delete(e.pointerId); h.b.classList.remove('down'); if (h.v) h.v.rel(Math.max(0, .3 - (performance.now() - h.t) / 1000)); };
+['pointerup', 'pointercancel'].forEach(t => addEventListener(t, letGo, true));
+kb.addEventListener('click', e => { if (e.detail !== 0) return; const b = e.target.closest('.k'); if (b) hit(+b.dataset.m); });
+const kbRO = new ResizeObserver(() => renderKb()); kbRO.observe(kb);
+function chordAction(a) {
+  ctx();
+  const t = cb.target;
+  if (a === 'play') { [...cb.sel].sort((x, y) => x - y).forEach(m => tone(m, 0, 1.6, .14)); }
+  else if (a === 'clear') { cb.sel = new Set(); cb.msg = ''; renderGame(); }
+  else if (a === 'show') {
+    cb.revealed = true; cb.run = 0; cb.msg = `${t.sym} is ${t.notes.join(' ')}. Find those keys, then try the next one.`;
+    voice(t).forEach((x, i) => tone(x, i * .12, 1.6, .14));
+    renderGame();
+  }
+  else if (a === 'next') {
+    const f = cb.fan;
+    if (cb.mode === 'fanfare' && f && f.step < 2) { f.step++; Object.assign(cb, {target: f.seq[f.step], sel: new Set(), revealed: false, msg: '', busy: false}); }
+    else newChord();
+    renderGame();
+  }
+  else if (a === 'check') {
+    if (!cb.sel.size) { cb.msg = 'Tap some keys first.'; renderGame(); return; }
+    const sp = new Set([...cb.sel].map(m => m % 12)), tp = new Set(t.pcs);
+    const right = [...sp].filter(p => tp.has(p)).length, wrong = sp.size - right;
+    if (!wrong && right === tp.size) {
+      cb.run++; cb.busy = true; buzz.ok(); if (cb.fromPiano) { state.heard++; cb.fromPiano = false; } state.chords.total++; if (t.sev) state.chords.sevenths++; addXP(5); bump('chords');
+      [...cb.sel].sort((x, y) => x - y).forEach((m, i) => { tone(m, i * .08, 1.5, .14); flash(m, 'ok', 1000); });
+      if (cb.mode === 'fanfare') {
+        const f = cb.fan;
+        if (f.step < 2) {
+          f.step++; cb.msg = `Yes, ${t.sym}! Now build ${f.seq[f.step].sym}.`;
+          checkTrophies(); save(); renderHUD(); renderGame();
+          setTimeout(() => { if (cb.fan === f) { Object.assign(cb, {target: f.seq[f.step], sel: new Set(), busy: false}); renderGame(); } }, 700);
+          return;
+        }
+        state.fanfares = (state.fanfares || 0) + 1; addXP(15); bump('fanfares');
+        setTimeout(() => f.seq.forEach((c, i) => voice(c).forEach(m => tone(m, i * .24, i === 2 ? 1.7 : .36, .1))), 450);
+        cb.msg = `Fanfare complete in ${f.key}! +15 XP bonus. Listen to it play.`;
+        checkTrophies(); save(); renderHUD(); renderGame();
+        setTimeout(() => { if (cb.fan === f) { newChord(); renderGame(); } }, 2800);
+        return;
+      }
+      cb.msg = `Yes! ${t.sym} is ${t.notes.join(' ')}. +5 XP`;
+      checkTrophies(); save(); renderHUD(); renderGame();
+      setTimeout(() => { if (cb.target === t) { newChord(); renderGame(); } }, 1300);
+    } else {
+      cb.run = 0;
+      [...cb.sel].forEach(m => { if (!tp.has(m % 12)) flash(m, 'bad', 900); });
+      buzz.bad(); cb.msg = `${right} of ${tp.size} notes right${wrong ? `, ${wrong} wrong (flashing red)` : ''}. Keep going.`;
+      renderGame();
+    }
+  }
+}
+$('#gbtns').addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
+  if (a === 'start') { ctx(); kf = {on: true, round: 0, correct: 0, t0: Date.now(), black: withBlack, lock: false, pc: -1}; nextKey(); }
+  else if (a === 'stop') { kf = {on: false}; renderGame(); }
+  else if (a === 'eplay') { playEar(); renderGame(); }
+  else if (a === 'enext') { newEar(true); renderGame(); }
+  else if (a === 'parestart') { paReset(); renderGame(); }
+  else if (a === 'pahear') { const sg = PA[pa.song]; NS(sg.notes.slice(pa.i, pa.i + 4).join(' ')).forEach((m, i) => tone(m, i * .4, .5, .15)); }
+  else if (a === 'ans') answerEar(b.dataset.q);
+  else chordAction(a);
+});
+$('#opts').addEventListener('click', e => {
+  const b = e.target.closest('[data-o]'); if (!b || b.disabled) return; const o = b.dataset.o;
+  if (o === 'names') showNames = !showNames;
+  if (o === 'black') withBlack = !withBlack;
+  if (o === 'etriads' || o === 'esevenths') { const m = o.slice(1); if (ear.mode !== m) { ear.mode = m; ear.run = 0; newEar(true); } }
+  if (o === 'earp') ear.arp = !ear.arp;
+  if (o === 'pastrict') pa.strict = !pa.strict;
+  if ((o === 'triads' || o === 'sevenths' || o === 'fanfare') && cb.mode !== o) { cb.mode = o; cb.target = null; cb.fan = null; cb.run = 0; }
+  renderGame();
+});
+$('#gk').addEventListener('click', () => { game = 'keys'; renderGame(); });
+$('#gc').addEventListener('click', () => { game = 'chords'; kf = {on: false}; renderGame(); });
+$('#ge').addEventListener('click', () => { ctx(); game = 'ear'; kf = {on: false}; renderGame(); });
+$('#gp').addEventListener('click', () => { ctx(); game = 'play'; kf = {on: false}; renderGame(); });
+const QNAME = {maj: 'Major', min: 'Minor', maj7: 'Major 7th', dom7: 'Dominant 7th', m7: 'Minor 7th', hd: 'Half-diminished'};
+const ear = {mode: 'triads', arp: false, t: null, q: '', answered: false, played: false, run: 0, msg: ''};
+function newEar(play) {
+  const qs = ear.mode === 'triads' ? ['maj', 'min'] : ['maj7', 'dom7', 'm7', 'hd'];
+  const q = qs[rand(qs.length)], R = QUAL[q].roots;
+  Object.assign(ear, {q, t: build(R[rand(R.length)], q), answered: false, played: false, msg: '', echo: false});
+  if (play) playEar();
+}
+function playEar() { ctx(); const ns = voice(ear.t); if (ear.arp) { ns.forEach((m, i) => tone(m, i * .28, 1.4, .14)); ns.forEach(m => tone(m, ns.length * .28 + .2, 1.6, .1)); } else ns.forEach(m => tone(m, 0, 1.8, .12)); ear.played = true; }
+function answerEar(q) {
+  if (ear.answered) return;
+  ear.answered = true;
+  const name = QNAME[ear.q].toLowerCase();
+  if (q === ear.q) { ear.run++; state.ear.correct++; state.ear.best = Math.max(state.ear.best, ear.run); addXP(3); bump('ear'); ear.msg = `Yes! That was ${ear.t.sym}, a ${name} chord: ${ear.t.notes.join(' ')}. +3 XP`; }
+  else { ear.run = 0; ear.msg = `Not quite: that was ${ear.t.sym}, a ${name} chord (${ear.t.notes.join(' ')}). Play it again and compare.`; }
+  setTimeout(playEar, 250);
+  checkTrophies(); save(); renderHUD(); renderGame();
+}
+
+/* ---------- trophies ---------- */
+const medal = on => `<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M11 2h7l3 13h-7zM29 2h-7l-3 13h7z" fill="${on ? '#ff4d5a' : '#9aa0b5'}" stroke="#15131f" stroke-width="2" stroke-linejoin="round"/><circle cx="20" cy="26" r="12" fill="${on ? '#ffc531' : '#c3c7d6'}" stroke="#15131f" stroke-width="3"/><path d="M20 19l2.1 4.3 4.7.7-3.4 3.3.8 4.7-4.2-2.2-4.2 2.2.8-4.7-3.4-3.3 4.7-.7z" fill="${on ? '#fff3b0' : '#e6e8f0'}"/></svg>`;
+function renderTrophies() {
+  const sv = document.getElementById('sens'); if (sv) { sv.value = state.sens; $('#sens-v').textContent = `(${state.sens} of 10)`; }
+  $('#tcount').textContent = `${state.trophies.length} of ${TROPHIES.length} earned`;
+  $('#badges').innerHTML = TROPHIES.map(([id, name, desc]) => { const on = state.trophies.includes(id); return `<div class="badge${on ? '' : ' off'}">${medal(on)}<div><b>${name}</b><small>${desc}</small></div></div>`; }).join('');
+  const quests = Object.keys(state.done).length;
+  $('#tstats').innerHTML = [['Lv ' + lvl(state.xp).l, 'level'], [state.xp, 'total XP'], [quests, 'quests done'], [state.sessions.length, 'sessions'], [state.chords.total, 'chords built'], [vaultCount(), 'vault tracks']].map(([v, l]) => `<div class="stat"><strong>${v}</strong><span>${l}</span></div>`).join('');
+}
+let vf = 'All';
+function renderVault() {
+  $('#vcount').textContent = `${vaultCount()} of ${VAULT.length} bonus tracks learned. Each one opens when you reach its week; mark it once you can play it.`;
+  $('#vfilter').innerHTML = ['All', ...SERIES].map(s => `<button data-f="${s}" aria-pressed="${vf === s}">${s}</button>`).join('');
+  $('#tracks').innerHTML = VAULT.map((t, i) => [t, i]).filter(([t]) => vf === 'All' || t[0] === vf).map(([[se, ti, ga, ki, wk, sk], i]) => {
+    const id = 'v' + i, on = !!state.vault[id], open = isOpen('w' + wk);
+    return `<article class="track${on ? ' on' : ''}"><span class="chip" style="background:${SCOL[SERIES.indexOf(se)]}">${se}</span><h3>${ti}</h3><p class="game">${ga} · ${ki}</p><p>${sk}</p><div class="trow"><span class="meta">Week ${wk} · +${VXP[ki]} XP</span><button class="btn" data-vg="${id}">How to</button><button class="btn${on ? ' go' : ''}" data-v="${id}" aria-pressed="${on}" ${open ? '' : 'disabled'}>${on ? 'Learned' : open ? 'I can play it' : 'Locked'}</button></div></article>`;
+  }).join('');
+  $('#scount').textContent = `${songCount()} of 12 collected. Tick a week's game tune quest on the map to add it here.`;
+  $('#carts').innerHTML = WEEKS.map(w => { const on = !!state.done[`w${w.n}-${w.q.findIndex(q => q[0] === 'Game tune')}`]; return `<div class="cart c${Math.floor((w.n - 1) / 4)}${on ? ' on' : ''}"><div class="lab">${w.song}<small>${on ? 'Collected' : 'Week ' + w.n}</small></div></div>`; }).join('');
+}
+$('#vfilter').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; vf = b.dataset.f; renderVault(); });
+$('#tracks').addEventListener('click', e => {
+  const hg = e.target.closest('[data-vg]'); if (hg) { openTrack(hg.dataset.vg, hg); return; }
+  const b = e.target.closest('[data-v]'); if (!b || b.disabled) return;
+  vtoggle(b.dataset.v);
+});
+function vtoggle(id) {
+  const t = VAULT[+id.slice(1)], xp = VXP[t[3]];
+  if (state.vault[id]) { delete state.vault[id]; addXP(-xp); bump('vault', -1); }
+  else { state.vault[id] = true; ctx(); addXP(xp); fanfare(); bump('vault'); toastUndo(`Added to the vault: ${t[1]} +${xp} XP`, () => vtoggle(id)); }
+  checkTrophies(); save(); renderAll();
+}
+$('#fanbtn').addEventListener('click', () => { game = 'chords'; cb.mode = 'fanfare'; cb.target = null; cb.fan = null; cb.run = 0; kf = {on: false}; location.hash = '#games'; renderGame(); });
+$('#reset').addEventListener('click', () => { $('#ask-reset').hidden = false; });
+$('#no').addEventListener('click', () => { $('#ask-reset').hidden = true; });
+$('#yes').addEventListener('click', () => { state = fresh(); sel = null; kf = {on: false}; cb.target = null; cb.fan = null; cb.run = 0; $('#ask-reset').hidden = true; save(); renderAll(); toast('Progress reset. Back to Week 1!'); });
+
+/* ---------- how-to guides ---------- */
+const PCN = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11};
+const M = s => { const r = /^([A-G])([#b]?)(-?\d)$/.exec(s); return 12 * (+r[3] + 1) + PCN[r[1]] + (r[2] === '#' ? 1 : r[2] === 'b' ? -1 : 0); };
+const NS = s => s.trim().split(/\s+/).map(M);
+const pretty = s => s.replace(/([A-G])b/g, '$1♭').replace(/([A-G])#/g, '$1♯');
+const bare = s => pretty(s.replace(/-?\d$/, ''));
+const GAME = tip => ({how: 'Learn a game tune in four passes, from your ear to your hands.', steps: ['Listen to the original a few times and hum the melody.', 'Find an easy piano arrangement (MuseScore has many) and learn the RH melody alone, four bars at a time.', "Learn the LH alone, using this week's chords.", 'Put both hands together slowly, then speed up a little each day.'], tip, vis: {t: 'flow', steps: ['Listen', 'Melody', 'Chords', 'Together']}});
+const ODE = 'E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4 D4 D4', ODED = '1 1 1 1 1 1 1 1 1 1 1 1 1.5 .5 2';
+const BLUES = ['F7','B♭7','F7','F7','B♭7','B♭7','F7','F7','C7','B♭7','F7','C7'], BV = {'F7': 'F3 A3 Eb4', 'B♭7': 'Bb2 D3 Ab3', 'C7': 'C3 E3 Bb3'};
+const AL = ['Cm7','F7','B♭maj7','E♭maj7','Am7♭5','D7','Gm','Gm'], ALV = {'Cm7': 'C3 Bb3 Eb4', 'F7': 'F3 A3 Eb4', 'B♭maj7': 'Bb2 A3 D4', 'E♭maj7': 'Eb3 G3 D4', 'Am7♭5': 'A2 G3 C4', 'D7': 'D3 F#3 C4', 'Gm': 'G2 Bb3 D4'};
+const G = {
+ 'w1-0': {how: 'Black keys come in groups of 2 and 3, and that pattern repeats all the way up. Every white key is named from those groups.', steps: ['Find a group of 2 black keys. The white key just left of it is C.', 'Find a group of 3 black keys. The white key just left of it is F.', 'From any C, walk up the white keys saying C D E F G A B, then C again.'], tip: 'Middle C is the C nearest the middle of your keyboard: home base for most of this program.', vis: {t: 'kb', notes: 'C3 F3 C4 F4 C5', arp: true, cap: 'Every C sits left of 2 black keys, every F left of 3'}, act: 'keys'},
+ 'w1-1': {how: 'Finding every C and F quickly is how you stop counting keys. Your eyes start reading the black-key pattern instead.', steps: ['Start at the lowest C and play every C going up, saying “C” each time.', 'Do the same with every F.', 'Then find a C with your eyes closed, feeling for the pair of black keys.'], tip: 'Go slowly at first. Speed comes after a few days.', vis: {t: 'kb', notes: 'C3 C4 C5', arp: true, cap: 'Play every C from the bottom to the top'}, act: 'keys'},
+ 'w1-2': {how: 'Each finger gets its own key: thumb on C, little finger on G. This hand position is the base of everything in Phase 1.', steps: ['RH: thumb (1) on middle C, then fingers 2, 3, 4 and 5 on D, E, F and G.', 'Play up C-D-E-F-G and back down, evenly, 10 times.', 'LH: little finger (5) on the C below middle C, thumb on G, and do the same.'], tip: 'Keep your fingers curved, as if holding a small ball, and play from the fingertips.', vis: {t: 'kb', notes: 'C4 D4 E4 F4 G4', lab: '1 2 3 4 5', arp: true, back: true, cap: 'Numbers are RH fingers: thumb = 1'}},
+ 'w1-3': {how: 'Ode to Joy only uses the five keys of your C position, so every note has its own finger.', steps: ['Put your RH in C position, thumb on middle C.', 'Play the notes in the strip below; the small number is the finger.', 'Hold the second-to-last E a little longer, then finish on D D.'], tip: 'Say the letters out loud as you play. You will know it by heart in a day or two.', vis: {t: 'mel', notes: ODE, dur: ODED, fing: true, cap: 'Small numbers are fingers: thumb = 1'}},
+ 'w1-4': {how: 'The Ocarina of Time ocarina plays the same five notes as these piano keys: D, F, A, B and high D. Every ocarina song you know works here.', steps: ['Find the five keys in the picture. Each one matches an ocarina button.', 'Play an ocarina song you know, pressing the matching key wherever you would press a button.', 'Work through every song you can play on your ocarina.'], tip: 'If something sounds off, try the pattern one key higher or lower and let your ear decide.', vis: {t: 'kb', notes: 'D4 F4 A4 B4 D5', lab: 'A C▼ C▶ C◀ C▲', arp: true, cap: 'Ocarina buttons: A, C-down, C-right, C-left, C-up'}},
+ 'w2-0': {how: 'Every major triad is built the same way: start on a root, count up 4 half steps, then 3 more. A half step is the very next key, black or white.', steps: ['Play C, the root.', 'Count 4 half steps up (C♯, D, D♯, E) and play E.', 'Count 3 more (F, F♯, G) and play G.', 'Play C, E and G together with fingers 1, 3 and 5.'], tip: 'The counting never changes, even in keys that use black keys.', vis: {t: 'kb', notes: 'C4 E4 G4', cap: 'C major: up 4 half steps, then up 3'}, act: 'triads'},
+ 'w2-1': {how: 'The circle of fourths takes you through all 12 keys, each a short hop from the last.', steps: ['Order: C, F, B♭, E♭, A♭, D♭, G♭, B, E, A, D, G.', 'Build each major triad with the 4 + 3 rule.', 'Say the three note names aloud as you play.', 'Aim for one full lap without stopping.'], tip: 'Check yourself in Chord Builder, Triads mode.', vis: {t: 'seq', ch: [['C', 'C4 E4 G4'], ['F', 'F4 A4 C5'], ['B♭', 'Bb3 D4 F4'], ['E♭', 'Eb4 G4 Bb4']], cap: 'The first four stops on the circle'}, act: 'triads'},
+ 'w2-2': {how: 'The treble clef shows what your right hand plays. Middle C sits on its own short line just below the staff.', steps: ['Middle C: on a short extra line below the staff.', 'D: just under the bottom line. E: on the bottom line.', 'F: in the first space. G: on the second line.', 'Play each note as you name it.'], tip: 'Lines from the bottom spell E G B D F; spaces spell F A C E.', vis: {t: 'staff', notes: 'C4 D4 E4 F4 G4'}},
+ 'w2-3': {how: 'Your LH holds one long note per bar while the RH plays the melody: C under bars 1 and 3, G under bars 2 and 4.', steps: ['Set the metronome to 60 BPM, one click per melody note.', 'LH little finger on the C below middle C; that hand reaches G with the thumb.', 'At the start of each bar, play the LH note and hold it for the whole bar.', 'Keep going even if a note slips.'], tip: 'Count “1 2 3 4” out loud for every bar.', vis: {t: 'grid', bars: [['C', 'E E F G'], ['G', 'G F E D'], ['C', 'C C D E'], ['G', 'E. D D']], cap: 'LH note on top, RH melody below'}, play: {mel: ODE, dur: ODED, bass: [['C3', 0, 4], ['G2', 4, 4], ['C3', 8, 4], ['G2', 12, 4]]}},
+ 'w2-4': {how: 'Many victory fanfares, including the opening of the Final Fantasy one, are built on the ♭VI–♭VII–I cadence: in C, the chords A♭, B♭ and C.', steps: ['Learn the three chords: A♭ major (A♭ C E♭), B♭ major (B♭ D F) and C major (C E G).', 'Play them in order with a bold, brassy touch: A♭, B♭, then a long C.', 'Then learn the fanfare itself from a licensed arrangement or by ear, over these chords.'], tip: 'The same cadence powers the Mario course clear fanfare. Once you know it, you will hear it everywhere.', vis: {t: 'seq', ch: [['A♭', 'Ab3 C4 Eb4'], ['B♭', 'Bb3 D4 F4'], ['C', 'C4 E4 G4']], cap: 'The ♭VI – ♭VII – I cadence in C'}, play: {bpm: 100, chords: [['Ab3 C4 Eb4', 1], ['Bb3 D4 F4', 1], ['C4 E4 G4', 2]]}, act: 'fanfare'},
+ 'w3-0': {how: 'A minor triad flips the counting: 3 half steps, then 4. Only the middle note changes, moving down one key.', steps: ['Play C major: C E G.', 'Lower the middle note one half step: E becomes E♭.', 'Play C E♭ G. That is C minor; listen to the darker sound.', 'Try F minor (F A♭ C) and G minor (G B♭ D).'], tip: 'Play major and minor back to back to train your ear: bright, then serious.', vis: {t: 'seq', ch: [['C', 'C4 E4 G4'], ['Cm', 'C4 Eb4 G4']], cap: 'Only the middle note moves'}, act: 'triads'},
+ 'w3-1': {how: 'Pairing major and minor on every root trains your hand to find the one note that changes.', steps: ['Go around the circle of fourths: C, F, B♭, E♭ and on.', 'On each root, play the major triad, then the minor.', 'Name the middle note each time: it is the only one that moves.'], vis: {t: 'seq', ch: [['C', 'C4 E4 G4'], ['Cm', 'C4 Eb4 G4'], ['F', 'F4 A4 C5'], ['Fm', 'F4 Ab4 C5']], cap: 'Major, then minor, on each root'}, act: 'triads'},
+ 'w3-2': {how: 'An inversion uses the same three notes with a different one at the bottom. Jazz pianists use inversions so chords connect smoothly.', steps: ['Root position: C E G.', 'First inversion: move C to the top, E G C.', 'Second inversion: move E to the top, G C E.', 'Go up through all three and back down.'], tip: 'Use RH fingers 1-3-5 for root position, then 1-2-5 or 1-3-5, whichever feels comfortable.', vis: {t: 'seq', ch: [['Root', 'C4 E4 G4'], ['1st inversion', 'E4 G4 C5'], ['2nd inversion', 'G4 C5 E5']], cap: 'Same notes, new bottom note'}},
+ 'w3-3': {how: 'When the Saints sits in your C position. Your LH plays the root of whatever chord symbol is above the melody.', steps: ['RH in C position. The melody starts C E F G, hold, then C E F G, hold.', 'LH plays C under those bars.', 'When the symbol changes to G7 or F, the LH moves to G or F.'], tip: 'Ask Claude in chat for a When the Saints lead sheet if you do not have one.', vis: {t: 'mel', notes: 'C4 E4 F4 G4 C4 E4 F4 G4', dur: '1 1 1 4 1 1 1 4', fing: true, cap: 'The opening phrase, twice'}, play: {mel: 'C4 E4 F4 G4 C4 E4 F4 G4', dur: '1 1 1 4 1 1 1 4', bpm: 130, bass: [['C3', 0, 7], ['C3', 7, 7]]}},
+ 'w3-4': {how: 'Korobeiniki, the Tetris theme, is in A minor. Your LH needs just two chords for the opening: A minor and E major.', steps: ['Learn the RH melody first: E B C D C B A, A C E D C B.', 'LH chords: Am (A C E) and E (G♯ B E).', 'Try each chord under each bar and keep the one that sounds right. Your ear will tell you.'], tip: 'You already know this melody by ear, so trust it.', vis: {t: 'seq', ch: [['Am', 'A3 C4 E4'], ['E', 'G#3 B3 E4']], cap: 'The two LH chords'}, play: {mel: 'E5 B4 C5 D5 C5 B4 A4 A4 C5 E5 D5 C5 B4 C5 D5 E5 C5 A4 A4', dur: '1 .5 .5 1 .5 .5 1 .5 .5 1 .5 .5 1.5 .5 1 1 1 1 2', bpm: 140}},
+ 'w4-0': {how: 'I–vi–ii–V is a loop of four chords: in C, that is C, Am, Dm and G. Picking the nearest inversion keeps your RH almost still.', steps: ['C: C E G.', 'Am: C E A. Only G moves, up to A.', 'Dm: D F A.', 'G: D G B. Then back to C.'], tip: 'If a change makes your hand jump, look for an inversion that shares notes with the last chord.', vis: {t: 'seq', ch: [['C', 'C4 E4 G4'], ['Am', 'C4 E4 A4'], ['Dm', 'D4 F4 A4'], ['G', 'D4 G4 B4']], cap: 'Nearest inversions: the hand barely moves'}},
+ 'w4-1': {how: 'Both hands together: the LH plays each root low, the RH plays the triad on top, four beats per chord.', steps: ['Set the metronome to 60 BPM.', 'LH roots: C, A, D, G. RH: the shapes in the picture.', 'Hold each chord for 4 clicks and change without stopping.', 'When it feels easy, go up to 80 BPM.'], tip: 'Change on beat 1 and look ahead to the next chord on beat 4.', vis: {t: 'seq', ch: [['C', 'C4 E4 G4', 'C3'], ['Am', 'C4 E4 A4', 'A2'], ['Dm', 'D4 F4 A4', 'D3'], ['G', 'D4 G4 B4', 'G2']], cap: 'RH shapes, with the LH root under each'}},
+ 'w4-2': {how: 'The same loop in F major: F, Dm, Gm, C. Same shapes, new key.', steps: ['F: F A C. Dm: F A D. Gm: G B♭ D. C: G C E.', 'LH plays F, D, G and C.', 'Four beats each, at 60, then 80 BPM.'], vis: {t: 'seq', ch: [['F', 'F4 A4 C5', 'F3'], ['Dm', 'F4 A4 D5', 'D3'], ['Gm', 'G4 Bb4 D5', 'G2'], ['C', 'G4 C5 E5', 'C3']], cap: 'I – vi – ii – V in F'}},
+ 'w4-3': {how: 'Like week 2, but the LH now plays full triads: C major and G major.', steps: ['LH C chord: C E G below middle C. LH G chord: B D G.', 'Bars 1 and 3: C chord. Bars 2 and 4: G chord.', 'Play the LH chord on beat 1 and hold it while the RH plays.'], tip: 'Keep the LH soft so the melody sings over it.', vis: {t: 'grid', bars: [['C', 'E E F G'], ['G', 'G F E D'], ['C', 'C C D E'], ['G', 'E. D D']], cap: 'LH chord on top, RH melody below'}, play: {mel: ODE, dur: ODED, bass: [['C3 E3 G3', 0, 4], ['B2 D3 G3', 4, 4], ['C3 E3 G3', 8, 4], ['B2 D3 G3', 12, 4]]}},
+ 'w4-4': {how: 'The course clear fanfare runs rising arpeggios over the same A♭–B♭–C cadence, starting from C.', steps: ['Practise each chord as a rising broken chord: C, then A♭, then B♭.', 'Land on a full C chord.', 'Then learn the fanfare from a licensed arrangement or by ear.'], tip: 'Start slowly with the RH alone; add LH roots once the shapes are in your fingers.', vis: {t: 'seq', ch: [['C', 'C4 E4 G4'], ['A♭', 'Ab3 C4 Eb4'], ['B♭', 'Bb3 D4 F4'], ['C', 'C4 E4 G4 C5']], cap: 'Play each chord as a rising arpeggio'}, play: {arps: ['C4 E4 G4 C5', 'Ab3 C4 Eb4 Ab4', 'Bb3 D4 F4 Bb4'], end: 'C4 E4 G4 C5', sp: .14}, act: 'fanfare'},
+ 'w5-0': {how: 'A seventh chord is a triad with one more note on top. These four types cover most of jazz.', steps: ['Cmaj7: C E G B. Dreamy.', 'C7: C E G B♭. Bluesy; it wants to move on.', 'Cm7: C E♭ G B♭. Mellow.', 'Cm7♭5: C E♭ G♭ B♭. Tense and moody.'], tip: 'Only one or two notes change between neighbours. Watch which keys move.', vis: {t: 'seq', ch: [['Cmaj7', 'C4 E4 G4 B4'], ['C7', 'C4 E4 G4 Bb4'], ['Cm7', 'C4 Eb4 G4 Bb4'], ['Cm7♭5', 'C4 Eb4 Gb4 Bb4']], cap: 'The four seventh chords on C'}, act: 'sevenths'},
+ 'w5-1': {how: 'The same four types on new roots. The half-step counting stays identical.', steps: ['On F: Fmaj7 F A C E, F7 F A C E♭, Fm7 F A♭ C E♭, Fm7♭5 F A♭ C♭ E♭.', 'On G: Gmaj7 G B D F♯, G7 G B D F, Gm7 G B♭ D F, Gm7♭5 G B♭ D♭ F.', 'Play each set in order, then mix them up.'], vis: {t: 'seq', ch: [['Gmaj7', 'G3 B3 D4 F#4'], ['G7', 'G3 B3 D4 F4'], ['Gm7', 'G3 Bb3 D4 F4'], ['Gm7♭5', 'G3 Bb3 Db4 F4']], cap: 'The four types on G'}, act: 'sevenths'},
+ 'w5-2': {how: 'A maj7 chord is a major triad plus the note a half step below the root, one octave up.', steps: ['Build the major triad.', 'Add the note just below the next root up: for C, that is B.', 'Go around the circle: Cmaj7, Fmaj7, B♭maj7, E♭maj7 and on.'], vis: {t: 'seq', ch: [['Cmaj7', 'C4 E4 G4 B4'], ['Fmaj7', 'F3 A3 C4 E4'], ['B♭maj7', 'Bb3 D4 F4 A4'], ['E♭maj7', 'Eb4 G4 Bb4 D5']], cap: 'maj7 chords around the circle'}, act: 'sevenths'},
+ 'w5-3': {how: 'Your LH loops two chords while your RH makes up melodies on white keys. Every white key fits, so nothing is wrong.', steps: ['LH: Dm7 for two bars, then G7 for two bars. Repeat.', 'RH: play a short phrase on white keys, then rest.', 'Try copying the rhythm of a game tune you know.'], tip: 'Leave space. Three notes and a rest sound more musical than a constant stream.', vis: {t: 'seq', ch: [['Dm7', 'D3 F3 A3 C4'], ['G7', 'D3 F3 G3 B3']], cap: 'LH chords; the RH uses any white key'}},
+ 'w5-4': {how: 'A waltz counts in 3: the LH plays the root on beat 1, then the chord on beats 2 and 3. Oom-pah-pah.', steps: ['LH on D minor: low D on beat 1, F and A together on beats 2 and 3.', 'Count “1 2 3, 1 2 3” out loud.', 'RH: play the Song of Storms melody you know from the ocarina, by ear, over the waltz.'], tip: 'Keep beats 2 and 3 short and light.', vis: {t: 'rhy', n: 3, hits: [0, 1, 2], lab: ['root', 'chord', 'chord'], cap: 'Oom-pah-pah: one bar of 3'}, play: {bpm: 150, bass: [['D3', 0, 1], ['F3 A3', 1, .8], ['F3 A3', 2, .8], ['D3', 3, 1], ['F3 A3', 4, .8], ['F3 A3', 5, .8]]}},
+ 'w6-0': {how: 'ii–V–I is the most common progression in jazz. In C: Dm7 (ii), G7 (V), Cmaj7 (I). Tension, more tension, home.', steps: ['Play Dm7: D F A C.', 'Play G7: G B D F.', 'Play Cmaj7: C E G B.', 'Notice how Cmaj7 feels like arriving home.'], vis: {t: 'seq', ch: [['Dm7', 'D4 F4 A4 C5'], ['G7', 'G3 B3 D4 F4'], ['Cmaj7', 'C4 E4 G4 B4']], cap: 'ii – V – I in C'}},
+ 'w6-1': {how: 'The same progression in F and B♭, so your hands learn the pattern, not just the notes.', steps: ['F: Gm7 – C7 – Fmaj7.', 'B♭: Cm7 – F7 – B♭maj7.', 'LH plays the roots; RH plays the full seventh chords.', 'Four beats per chord at 60 BPM.'], vis: {t: 'seq', ch: [['Gm7', 'G3 Bb3 D4 F4'], ['C7', 'C4 E4 G4 Bb4'], ['Fmaj7', 'F3 A3 C4 E4']], cap: 'ii – V – I in F'}},
+ 'w6-2': {how: 'In jazz, beats 2 and 4 carry the swing. A metronome that clicks only on those beats trains your feel.', steps: ['Set the metronome to half your tempo: 40 for 80 BPM.', 'Hear each click as beat 2 or beat 4.', 'Count “1 (click) 3 (click)” and play your ii–V–I over it.'], tip: 'Snap your fingers on 2 and 4 while listening to any swing record.', vis: {t: 'rhy', n: 4, hits: [1, 3], lab: ['1', '2', '3', '4'], cap: 'The clicks land on beats 2 and 4'}, play: {bpm: 80, click: [1, 3, 5, 7], ev: [[0, 'D3 F3 A3 C4', 4], [4, 'G2 F3 B3', 4]]}},
+ 'w6-3': {how: 'A lead sheet is a melody with chord symbols above it. You read the melody with your RH and make up the LH from the symbols.', steps: ['Find the first chord symbol and play its root with your LH.', 'Play the melody with your RH.', 'Each time a new symbol appears, move the LH to its root.'], vis: {t: 'grid', bars: [['C', 'C E F G'], ['C', '(hold G)'], ['C', 'C E F G'], ['C', '(hold G)'], ['C', 'C E F G E C E'], ['G7', 'D (hold)']], cap: 'Chord symbols on top, melody below'}},
+ 'w6-4': GAME('Listen for the soft, jazzy chords: those are the seventh chords from weeks 5 and 6.'),
+ 'w7-0': {how: 'A shell voicing is just the root plus the 3rd or the 7th: the two notes that tell your ear whether a chord is major, minor or dominant.', steps: ['Dm7: D + C (root + 7th).', 'G7: G + B (root + 3rd).', 'Cmaj7: C + B (root + 7th).', 'Loop them with your LH.'], tip: 'Listen to the top note: C, B, B. It barely moves, and that smoothness is the point.', vis: {t: 'seq', ch: [['Dm7', 'D3 C4'], ['G7', 'G3 B3'], ['Cmaj7', 'C3 B3']], cap: 'Two notes per chord'}},
+ 'w7-1': {how: 'Shells in three keys, always the same pattern: root + 7th, root + 3rd, root + 7th.', steps: ['C: D + C, G + B, C + B.', 'F: G + F, C + E, F + E.', 'B♭: C + B♭, F + A, B♭ + A.', 'Four beats each at 60, then 80 BPM.'], vis: {t: 'seq', ch: [['Gm7', 'G3 F4'], ['C7', 'C4 E4'], ['Fmaj7', 'F3 E4']], cap: 'ii – V – I in F with shells'}},
+ 'w7-2': {how: 'Your LH plays shells under the When the Saints melody instead of single notes.', steps: ['For C, play C + E. For G7, G + F. For F, F + A.', 'RH plays the melody as before.', 'Change shells whenever the chord symbol changes.'], vis: {t: 'seq', ch: [['C', 'C3 E3'], ['G7', 'G2 F3'], ['F', 'F3 A3']], cap: 'LH shells for the three chords'}},
+ 'w7-3': GAME('Bossa nova is relaxed and even. Keep the LH light and steady and let the melody float.'),
+ 'w8-0': {how: 'Guide tones are the 3rd and 7th of each chord. In a ii–V–I they move by a half step or stay put, which is why jazz sounds so smooth.', steps: ['Dm7 guide tones: F and C.', 'G7: F and B. The C falls to B.', 'Cmaj7: E and B. The F falls to E.', 'Play only these two notes per chord and listen.'], tip: 'Swing eighths are long-short pairs, like “doo-ba doo-ba”.', vis: {t: 'seq', ch: [['Dm7', 'F4 C5'], ['G7', 'F4 B4'], ['Cmaj7', 'E4 B4']], cap: 'One note moves at each change'}},
+ 'w8-1': {how: 'Spread the chord over both hands: LH plays the root, RH plays the 3rd and 7th. It sounds full with very few notes.', steps: ['Dm7: LH D, RH F + C.', 'G7: LH G, RH F + B.', 'Cmaj7: LH C, RH E + B.', 'Loop it at 60, then 80 BPM.'], vis: {t: 'seq', ch: [['Dm7', 'F4 C5', 'D3'], ['G7', 'F4 B4', 'G2'], ['Cmaj7', 'E4 B4', 'C3']], cap: 'RH guide tones, LH root underneath'}},
+ 'w8-2': {how: 'The Charleston rhythm hits the chord on beat 1 and on the “and” of 2, then rests. It is the most common jazz comping rhythm.', steps: ['Count “1 and 2 and 3 and 4 and”.', 'Play the chord on “1” and on the “and” after 2.', 'Rest through 3 and 4.', 'Use it on your two-hand ii–V–I, metronome on 2 and 4.'], vis: {t: 'rhy', n: 8, hits: [0, 3], lab: ['1', '&', '2', '&', '3', '&', '4', '&'], cap: 'Hits on 1 and the & of 2'}, play: {bpm: 100, click: [1, 3, 5, 7, 9, 11], ev: [[0, 'D3 F4 C5', .6], [1.5, 'D3 F4 C5', .6], [4, 'G2 F4 B4', .6], [5.5, 'G2 F4 B4', .6], [8, 'C3 E4 B4', .6], [9.5, 'C3 E4 B4', 2]]}},
+ 'w8-3': {how: 'Swing turns pairs of even eighth notes into long-short pairs. That lilt is what makes a melody sound jazzy.', steps: ['Say “doo-ba doo-ba” in a lazy rhythm.', 'Play the When the Saints melody with that long-short feel on each pair of eighths.', 'Keep the beat steady; only the eighths change.'], vis: {t: 'rhy', n: 8, hits: [0, 1, 2, 3, 4, 5, 6, 7], swing: true, note: 'G4', lab: ['doo', 'ba', 'doo', 'ba', 'doo', 'ba', 'doo', 'ba'], cap: 'Long-short, long-short'}},
+ 'w8-4': {how: 'The Super Mario Bros. theme is full of notes that land between the beats: the same kind of syncopation as the Charleston.', steps: ['Count in eighths, “1 and 2 and”, and clap only on the coloured boxes.', 'Listen to the start of the theme and clap along with its off-beat notes.', 'Then learn it from a licensed arrangement, keeping every note short and bouncy.'], tip: 'Once the rhythm is solid, add LH chords from this week.', vis: {t: 'rhy', n: 8, hits: [1, 3, 4, 6], lab: ['1', '&', '2', '&', '3', '&', '4', '&'], cap: 'A syncopated pattern: some notes land on the “and”'}},
+ 'w9-0': {how: 'Rootless voicings drop the root and add the 9th or 13th. The bass (or your LH) covers the root, and the chord sounds rich and modern.', steps: ['Dm9: F A C E.', 'G13: F A B E. Only C moves, down to B.', 'Cmaj9: E G B D.', 'Play them over low roots: D, G, C.'], tip: 'Every note moves a step at most. Let your hand glide.', vis: {t: 'seq', ch: [['Dm9', 'F3 A3 C4 E4'], ['G13', 'F3 A3 B3 E4'], ['Cmaj9', 'E3 G3 B3 D4']], cap: 'No roots in the hand: the bass plays them'}, play: {bpm: 80, ev: [[0, 'D2 F3 A3 C4 E4', 2], [2, 'G2 F3 A3 B3 E4', 2], [4, 'C2 E3 G3 B3 D4', 3]]}},
+ 'w9-1': {how: 'LH plays the root low, RH plays the rootless voicing. This is how jazz pianists play without a bass player.', steps: ['In C: LH D, G, C under Dm9, G13, Cmaj9.', 'In F: LH G, C, F under Gm9, C13, Fmaj9 (picture).', 'Four beats each, at 60, then 80 BPM.'], vis: {t: 'seq', ch: [['Gm9', 'Bb3 D4 F4 A4', 'G2'], ['C13', 'Bb3 D4 E4 A4', 'C3'], ['Fmaj9', 'A3 C4 E4 G4', 'F2']], cap: 'ii – V – I in F: RH voicing, LH root'}},
+ 'w9-2': {how: 'Legato pedalling joins chords without blurring them: you change the pedal just after each new chord sounds.', steps: ['Play the first chord, then press the pedal.', 'Play the next chord. Just after it sounds, lift the pedal and press it again.', 'Repeat on every chord: play, then lift-and-press.'], tip: 'Listen for no gap between chords and no muddy mix of old and new.', vis: {t: 'pedal', ch: ['C', 'F', 'G', 'C'], cap: 'The pedal changes just after each chord'}, play: {bpm: 90, ev: [[0, 'C3 C4 E4 G4', 2.1], [2, 'F3 C4 F4 A4', 2.1], [4, 'G3 D4 G4 B4', 2.1], [6, 'C3 C4 E4 G4', 3]]}},
+ 'w9-3': GAME('Use the pedal and let the chords ring: this tune lives on slow, lush harmony.'),
+ 'w10-0': {how: 'The 12-bar blues is a 12-bar loop of three dominant seventh chords, the form behind countless jazz, rock and game tunes.', steps: ['Bars 1–4: F7, B♭7, F7, F7.', 'Bars 5–8: B♭7, B♭7, F7, F7.', 'Bars 9–12: C7, B♭7, F7, C7. Then start again.'], tip: 'Count bars out loud the first few times so you never lose your place.', vis: {t: 'grid', bars: BLUES.map(c => [c]), cap: '12 bars, read left to right'}, play: {bpm: 200, ev: BLUES.map((c, i) => [i * 2, BV[c], 1.8])}},
+ 'w10-1': {how: 'Shells make the blues easy: two notes per chord, and the top note barely moves.', steps: ['F7: F + E♭.', 'B♭7: B♭ + D.', 'C7: C + B♭.', 'Comp with the Charleston rhythm, metronome on 2 and 4.'], vis: {t: 'seq', ch: [['F7', 'F3 Eb4'], ['B♭7', 'Bb3 D4'], ['C7', 'C3 Bb3']], cap: 'Blues shells in F'}},
+ 'w10-2': {how: 'The F blues scale has six notes, and every one of them sounds bluesy over the whole 12-bar form.', steps: ['Notes: F, A♭, B♭, B, C, E♭, then F again.', 'Play it up and down slowly.', 'Improvise: pick three or four notes and play short phrases with rests between.'], tip: 'The B between B♭ and C is the “blue note”. Slide through it.', vis: {t: 'kb', notes: 'F4 Ab4 Bb4 B4 C5 Eb5 F5', arp: true, back: true, cap: 'The F blues scale'}},
+ 'w10-3': GAME('Lean into the swing: long-short eighths, with LH shells on beats 2 and 4.'),
+ 'w11-0': {how: 'In minor keys the ii–V–i turns darker: a half-diminished ii, a dominant V with a ♭9, and a minor i.', steps: ['Am7♭5: A C E♭ G.', 'D7♭9: D F♯ A C E♭.', 'Gm7: G B♭ D F.', 'Play them slowly and listen to the moody sound.'], vis: {t: 'seq', ch: [['Am7♭5', 'A3 C4 Eb4 G4'], ['D7♭9', 'D3 F#3 A3 C4 Eb4'], ['Gm7', 'G3 Bb3 D4 F4']], cap: 'Minor ii – V – i in G minor'}},
+ 'w11-1': {how: 'Autumn Leaves opens with a major ii–V–I in B♭, then a minor ii–V–i in G minor: everything you have practised.', steps: ['Bars 1–4: Cm7, F7, B♭maj7, E♭maj7.', 'Bars 5–8: Am7♭5, D7, Gm, Gm.', 'Play with LH shells first, then two-hand voicings.'], vis: {t: 'grid', bars: AL.map(c => [c]), cap: 'The first 8 bars'}, play: {bpm: 150, ev: AL.map((c, i) => [i * 2, ALV[c], 1.8])}},
+ 'w11-2': {how: 'Learn the melody from a lead sheet in short chunks, over chords you already know.', steps: ['Learn four bars of melody at a time, RH alone.', 'Play the melody while your LH plays roots.', 'Then swap the roots for shells.'], tip: 'The melody moves mostly in steps; sing it before you play it.', vis: {t: 'flow', steps: ['4 bars RH', '+ LH roots', '+ LH shells', 'Next 4 bars']}},
+ 'w11-3': {how: 'The Final Fantasy Prelude is one simple pattern: the 1st, 2nd, 3rd and 5th notes of the chord, rising across octaves and falling back.', steps: ['On C: C D E G, then the same an octave higher, and back down.', 'On A minor: A B C E, up and down.', 'Hold the pedal through each chord; change it on the next.'], tip: 'Keep it even and quiet, like a harp.', vis: {t: 'seq', ch: [['C', 'C4 D4 E4 G4'], ['Am', 'A3 B3 C4 E4']], cap: 'The pattern: 1 2 3 5, across octaves'}, play: {arps: ['C3 D3 E3 G3 C4 D4 E4 G4 C5 D5 E5 G5', 'A2 B2 C3 E3 A3 B3 C4 E4 A4 B4 C5 E5'], sp: .11}},
+ 'w12-0': {how: 'The second half of Autumn Leaves mostly reuses the same ii–V–Is in a new order.', steps: ['Read the chords of the second half from your lead sheet.', 'Spot each ii–V–I: Am7♭5–D7–Gm and Cm7–F7–B♭maj7.', 'Play them with shells, four beats each.', 'Add the melody once the chords are automatic.'], vis: {t: 'flow', steps: ['Read chords', 'Spot ii–V–Is', 'Shells', 'Melody']}},
+ 'w12-1': {how: 'Playing one tune three ways uses every voicing you have learned.', steps: ['Way 1: RH melody, LH shells.', 'Way 2: LH roots, RH rootless voicings. Comping only, no melody.', 'Way 3: RH melody, LH rootless voicings.'], vis: {t: 'flow', steps: ['Melody + shells', 'Rootless comping', 'Melody + rootless']}},
+ 'w12-2': {how: 'Jazzing up a tune means swapping plain triads for seventh chords and adding ii–Vs.', steps: ['Work out the chords of an ocarina song by ear.', 'Swap each one: C to Cmaj7, Am to Am7, G to G7.', 'Before a C chord, try slipping in Dm7–G7.'], vis: {t: 'seq', ch: [['C', 'C4 E4 G4'], ['Cmaj7', 'C4 E4 G4 B4'], ['Am', 'A3 C4 E4'], ['Am7', 'A3 C4 E4 G4']], cap: 'Plain chord, then its jazz version'}},
+ 'w12-3': {how: 'Fanfare style means a big, brassy sound: LH in octaves, RH playing the melody on top of full chords, with triplet rhythms.', steps: ['LH: play each root as an octave, little finger and thumb.', 'RH: keep the melody note on top of the chord.', 'Use the triplet “da-da-da DAAA” for the pickups.'], tip: 'Play firmly and slightly detached, like a brass section.', vis: {t: 'kb', notes: 'C3 C4 E4 G4 C5', lab: 'LH LH E G C', cap: 'LH octave, then the RH chord with the melody note on top'}, play: {bpm: 100, ev: [[0, 'C3 C4 E4 G4', .3], [.33, 'C3 C4 E4 G4', .3], [.67, 'C3 C4 E4 G4', .3], [1, 'C2 C3 E4 G4 C5', 2.4]]}},
+ 'b1-0': {how: 'Speed shows the triads are automatic. Use Chord Builder as your stopwatch.', steps: ['Open Chord Builder in Triads mode.', 'Build each chord as soon as it appears.', 'Count “one-thousand, two-thousand, three” in your head and beat it.'], pass: 'Ten chords in a row, each built within 3 seconds.', vis: {t: 'seq', ch: [['C', 'C4 E4 G4'], ['Cm', 'C4 Eb4 G4'], ['A♭', 'Ab3 C4 Eb4'], ['F♯m', 'F#3 A3 C#4']], cap: 'Major and minor, any root'}, act: 'triads'},
+ 'b1-1': {ref: 'w4-1', pass: 'Four loops of C–Am–Dm–G at 80 BPM with no stops and no wrong chords.'},
+ 'b1-2': {ref: 'w4-3', pass: 'All four bars, three times in a row, without stopping.'},
+ 'b1-3': {ref: 'w4-4', pass: 'The whole fanfare, hands together, at a steady speed.'},
+ 'b2-0': {ref: 'w5-0', pass: 'Name and play all four types on any root you are given, without counting out loud.'},
+ 'b2-1': {ref: 'w7-1', pass: 'All three keys in a row at 80 BPM, no stops.'},
+ 'b2-2': {ref: 'w8-2', pass: 'Eight loops of the two-hand ii–V–I in C, Charleston rhythm, metronome on 2 and 4.'},
+ 'b2-3': Object.assign(GAME('Pick the tune you enjoyed most; you will play it better.'), {pass: 'One game tune from weeks 5–8, melody over LH shells, start to finish.'}),
+ 'b3-0': {ref: 'w11-1', pass: 'The whole tune, melody over LH voicings, without stopping.'},
+ 'b3-1': {ref: 'w12-3', pass: 'The full Zelda overworld theme in fanfare style.'},
+ 'b3-2': {ref: 'w9-1', pass: 'Both keys at 80 BPM with no stops.'},
+ 'b3-3': {ref: 'w10-0', pass: 'Three times through the 12 bars without losing your place, RH improvising.'},
+ 'b3-4': {ref: 'w5-0', how: 'Use Chord Builder in Sevenths mode as your stopwatch.', steps: ['Open Chord Builder, Sevenths.', 'Build each chord as it appears, counting to five in your head.'], pass: 'Ten seventh chords in a row, each within 5 seconds.'},
+ 'r0': {ref: 'w1-2', how: 'Wake your fingers up before any chords: slow, even five-finger patterns in each hand.'},
+ 'r1': {how: "Five minutes on this week's chord type in every key, in circle-of-fourths order.", steps: ['Start on C and go clockwise round the circle.', 'Build the chord on each root and say its notes aloud.', 'Check any you are unsure of in Chord Builder.'], tip: 'Add one new key a day if 12 is too many at first.', vis: {t: 'circle', cap: 'Circle of fourths: each root is a 4th above the last'}, act: 'triads'},
+ 'r2': {how: "Play this week's progression or voicing with the metronome, and never stop for a mistake.", steps: ['Set the metronome; 60 BPM is a good start.', 'Loop the progression four times.', 'Speed up 4 BPM only after three clean loops.'], vis: {t: 'rhy', n: 4, hits: [0, 1, 2, 3], lab: ['1', '2', '3', '4'], cap: 'Four steady beats per chord'}},
+ 'r3': {how: 'Learn tunes in layers so your hands never get overloaded.', steps: ['Melody alone, RH, slowly.', 'Chords alone, LH.', 'Both together at half speed.', 'Speed up a little each day.'], vis: {t: 'flow', steps: ['Melody', 'Chords', 'Both, slowly', 'Up to speed']}}
+};
+const resolveGuide = id => { const g = G[id]; if (!g) return GAME(''); return g.ref ? Object.assign({}, G[g.ref], g) : g; };
+function kbSvg(notes, labels, big) {
+  const ms = notes.map(M); let lo = Math.min(...ms) - 1; while (!WHITE.has(lo % 12)) lo--; let hi = Math.max(...ms) + 1; while (!WHITE.has(hi % 12)) hi++;
+  const ww = 22, wh = 84, bw = 13, bh = 52, wl = []; for (let m = lo; m <= hi; m++) if (WHITE.has(m % 12)) wl.push(m);
+  let w = '', b = '';
+  wl.forEach((m, i) => { const k = ms.indexOf(m), x = 1 + i * ww; w += `<rect x="${x}" y="1" width="${ww}" height="${wh}" rx="3" fill="${k >= 0 ? '#ffc531' : '#fff'}" stroke="#15131f" stroke-width="1.5"/>`; if (k >= 0 && labels[k]) w += `<text x="${x + ww / 2}" y="${wh - 9}" text-anchor="middle" font-size="${labels[k].length > 2 ? 9 : 12}" font-weight="700" fill="#15131f">${labels[k]}</text>`; });
+  for (let m = lo + 1; m < hi; m++) if (!WHITE.has(m % 12)) { const i = wl.indexOf(m - 1); if (i < 0) continue; const k = ms.indexOf(m), x = 1 + (i + 1) * ww - bw / 2; b += `<rect x="${x}" y="1" width="${bw}" height="${bh}" rx="2" fill="${k >= 0 ? '#ffc531' : '#15131f'}" stroke="#15131f" stroke-width="1.5"/>`; if (k >= 0 && labels[k]) b += `<text x="${x + bw / 2}" y="${bh - 7}" text-anchor="middle" font-size="9" font-weight="700" fill="#15131f">${labels[k]}</text>`; }
+  const W = wl.length * ww + 2;
+  return `<svg viewBox="0 0 ${W} ${wh + 2}" style="width:${wl.length * (big ? 36 : 22)}px;max-width:100%" role="img" aria-label="Keyboard with ${labels.filter(Boolean).join(', ')} marked" font-family="Fredoka, Nunito, sans-serif">${w}${b}</svg>`;
+}
+function staffSvg(ns) {
+  const W = 90 + ns.length * 52, base = 76, gap = 10, idx = n => 'CDEFGAB'.indexOf(n[0]) + 7 * +n.slice(-1), e4 = idx('E4');
+  let s = `<text x="12" y="26" font-size="12" fill="var(--ink)">Treble clef</text>`;
+  for (let i = 0; i < 5; i++) s += `<line x1="10" x2="${W - 10}" y1="${base - i * gap}" y2="${base - i * gap}" stroke="var(--ink)" stroke-width="1.5"/>`;
+  ns.forEach((n, i) => { const p = idx(n) - e4, y = base - p * gap / 2, x = 80 + i * 52; for (let q = -2; q >= p; q -= 2) s += `<line x1="${x - 14}" x2="${x + 14}" y1="${base - q * gap / 2}" y2="${base - q * gap / 2}" stroke="var(--ink)" stroke-width="1.5"/>`; s += `<ellipse cx="${x}" cy="${y}" rx="7.5" ry="5.5" transform="rotate(-20 ${x} ${y})" fill="var(--ink)"/><line x1="${x + 7}" x2="${x + 7}" y1="${y}" y2="${y - 30}" stroke="var(--ink)" stroke-width="1.5"/><text x="${x}" y="${base + 32}" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)">${bare(n)}</text>`; });
+  return `<svg viewBox="0 0 ${W} ${base + 42}" style="width:${Math.round(W * 1.3)}px;max-width:100%" role="img" aria-label="Treble clef notes ${ns.map(bare).join(' ')}" font-family="Fredoka, Nunito, sans-serif">${s}</svg>`;
+}
+function pedalSvg(ch) {
+  const xs = ch.map((_, i) => 50 + i * 85); let s = '', d = `M10 70H${xs[0] + 8}V96`;
+  ch.forEach((c, i) => { s += `<line x1="${xs[i]}" x2="${xs[i]}" y1="44" y2="66" stroke="var(--ink)" stroke-dasharray="3 3" opacity=".5"/><rect x="${xs[i] - 26}" y="8" width="52" height="34" rx="8" fill="#ffc531" stroke="#15131f" stroke-width="2"/><text x="${xs[i]}" y="31" text-anchor="middle" font-size="16" font-weight="700" fill="#15131f">${c}</text>`; if (i) d += `H${xs[i] + 6}V74H${xs[i] + 12}V96`; });
+  d += 'H350';
+  s += `<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/><text x="10" y="62" font-size="12" fill="var(--ink)">pedal up</text><text x="${xs[0] + 10}" y="114" font-size="12" fill="var(--ink)">down</text><text x="${xs[1] + 14}" y="114" font-size="12" fill="var(--ink)">lift + press</text>`;
+  return `<svg viewBox="0 0 360 122" style="width:420px;max-width:100%" role="img" aria-label="Pedal timeline: the pedal changes just after each chord" font-family="Fredoka, Nunito, sans-serif">${s}</svg>`;
+}
+function circleSvg() {
+  const K = ['C','F','B♭','E♭','A♭','D♭','G♭','B','E','A','D','G'], cx = 150, cy = 118, r = 90;
+  let s = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="4 5"/>`;
+  K.forEach((k, i) => { const a = -Math.PI / 2 + i * Math.PI / 6, x = (cx + r * Math.cos(a)).toFixed(1), y = (cy + r * Math.sin(a)).toFixed(1); s += `<circle cx="${x}" cy="${y}" r="18" fill="${i ? '#fff' : '#ffc531'}" stroke="#15131f" stroke-width="2"/><text x="${x}" y="${(+y + 5).toFixed(1)}" text-anchor="middle" font-size="15" font-weight="700" fill="#15131f">${k}</text>`; });
+  s += `<text x="${cx}" y="${cy - 3}" text-anchor="middle" font-size="13" fill="var(--ink)">go clockwise,</text><text x="${cx}" y="${cy + 15}" text-anchor="middle" font-size="13" fill="var(--ink)">up a 4th each time</text>`;
+  return `<svg viewBox="0 0 300 236" style="width:330px;max-width:100%" role="img" aria-label="Circle of fourths: ${K.join(', ')}" font-family="Fredoka, Nunito, sans-serif">${s}</svg>`;
+}
+function visHtml(v) {
+  if (v.t === 'kb') { const ns = v.notes.trim().split(/\s+/); return kbSvg(ns, v.lab ? v.lab.split(' ') : ns.map(bare), true); }
+  if (v.t === 'seq') return `<div class="seqrow">${v.ch.map(([name, notes, root]) => { const ns = notes.trim().split(/\s+/); return `<div class="seqi"><b>${name}</b>${kbSvg(ns, ns.map(bare))}<small>${ns.map(bare).join(' ')}${root ? ' · LH ' + bare(root) : ''}</small></div>`; }).join('')}</div>`;
+  if (v.t === 'mel') { const ns = v.notes.trim().split(/\s+/), F = {C: 1, D: 2, E: 3, F: 4, G: 5}, uq = [...new Set(ns)].sort((a, b) => M(a) - M(b)); return kbSvg(uq, uq.map(n => v.fing ? String(F[n[0]]) : bare(n)), true) + `<div class="chips">${ns.map(n => `<span>${bare(n)}${v.fing ? `<small>${F[n[0]]}</small>` : ''}</span>`).join('')}</div>`; }
+  if (v.t === 'rhy') { const cols = v.swing ? v.lab.map((_, i) => i % 2 ? '1fr' : '2fr').join(' ') : `repeat(${v.n},minmax(0,1fr))`; return `<div class="rhy" style="grid-template-columns:${cols}">${v.lab.map(l => `<span class="rl">${l}</span>`).join('')}${v.lab.map((_, i) => `<span class="rc${v.hits.includes(i) ? ' hit' : ''}"></span>`).join('')}</div>`; }
+  if (v.t === 'grid') return `<div class="bars">${v.bars.map(([a, b]) => `<div><b>${a}</b>${b ? `<small>${b}</small>` : ''}</div>`).join('')}</div>`;
+  if (v.t === 'flow') return `<div class="flow">${v.steps.map(s => `<span>${s}</span>`).join('<i>→</i>')}</div>`;
+  if (v.t === 'staff') return staffSvg(v.notes.trim().split(/\s+/));
+  if (v.t === 'pedal') return pedalSvg(v.ch);
+  if (v.t === 'circle') return circleSvg();
+  return '';
+}
+function eventsFor(g) {
+  const p = g.play || {}, v = g.vis || {}, ev = [], beat = 60 / (p.bpm || 100);
+  const melEv = (mel, dur, chips) => { const ns = mel.trim().split(/\s+/), ds = (dur || '').trim().split(/\s+/).map(Number); let t = 0; ns.forEach((n, i) => { const d = ds[i] || 1; ev.push({t: t * beat, n: [M(n)], d: Math.max(.3, d * beat * 1.05), ci: chips ? i : null}); t += d; }); };
+  if (p.mel) melEv(p.mel, p.dur, v.t === 'mel');
+  (p.bass || []).forEach(([n, b, len]) => ev.push({t: b * beat, n: NS(n), d: (len || 4) * beat, v: .08}));
+  (p.ev || []).forEach(([b, n, len]) => ev.push({t: b * beat, n: NS(n), d: (len || 1) * beat}));
+  (p.click || []).forEach(b => ev.push({t: b * beat, n: [96], d: .06, v: .1}));
+  if (p.chords) { let t = 0; p.chords.forEach(([n, d]) => { ev.push({t: t * beat, n: NS(n), d: d * beat * 1.2}); t += d; }); }
+  if (p.arps) { let t = 0; const sp = p.sp || .09; p.arps.forEach(a => { NS(a).forEach(m => { ev.push({t, n: [m], d: .45}); t += sp; }); t += .1; }); if (p.end) ev.push({t, n: NS(p.end), d: 1.8}); }
+  if (ev.length) return ev;
+  if (v.t === 'seq') v.ch.forEach(([, n, root], i) => ev.push({t: i * 1.05, n: NS(n + (root ? ' ' + root : '')), d: 1.15, hl: i}));
+  else if (v.t === 'kb' || v.t === 'staff') { const ns = NS(v.notes); if (v.arp || v.t === 'staff') { const sq = v.back ? ns.concat(ns.slice(0, -1).reverse()) : ns; sq.forEach((m, i) => ev.push({t: i * .3, n: [m], d: .55})); } else ev.push({t: 0, n: ns, d: 1.8}); }
+  else if (v.t === 'mel') melEv(v.notes, v.dur, true);
+  else if (v.t === 'rhy') { const step = v.n === 8 ? beat / 2 : beat; for (let bar = 0; bar < 2; bar++) v.hits.forEach(h => { let t = (bar * v.n + h) * step; if (v.swing && h % 2) t += step * .34; ev.push({t, n: [M(v.note || 'C5')], d: .22}); }); }
+  return ev;
+}
+const ACTS = {triads: 'Open Chord Builder: triads', sevenths: 'Open Chord Builder: sevenths', fanfare: 'Open Chord Builder: fanfares', keys: 'Open Key Finder'};
+let shOpen = null, shFrom = null, shT = [];
+function hlVis(sel, i) { $('#sh-v').querySelectorAll('.on').forEach(x => x.classList.remove('on')); if (sel) { const el = $('#sh-v').querySelectorAll(sel)[i]; if (el) el.classList.add('on'); } }
+let shClosing = false;
+function openSheet(o) {
+  if (shClosing) { shClosing = false; [$('#sheet'), $('.panel')].forEach(el => el.getAnimations && el.getAnimations().forEach(a => { if (a.id === 'shx') a.cancel(); })); }
+  $('.panel').style.transform = '';
+  shOpen = o; shFrom = o.from || null;
+  const g = o.g, v = g.vis || {t: 'flow', steps: ['Listen', 'Melody', 'Chords', 'Together']};
+  $('#sh-k').textContent = o.chip; $('#sh-k').className = 'chip ' + (o.cc || 'c0');
+  $('#sh-t').textContent = o.title;
+  $('#sh-v').innerHTML = visHtml(v) + (v.cap ? `<p class="cap">${v.cap}</p>` : '');
+  $('#sh-how').textContent = g.how || '';
+  $('#sh-steps').innerHTML = (g.steps || []).map(s => `<li>${s}</li>`).join('');
+  const tip = $('#sh-tip'); tip.hidden = !g.tip; tip.textContent = g.tip ? 'Tip: ' + g.tip : '';
+  const pass = $('#sh-pass'); pass.hidden = !g.pass; pass.textContent = g.pass ? 'Pass when: ' + g.pass : '';
+  const act = $('#sh-act'); act.hidden = !g.act; act.textContent = g.act ? ACTS[g.act] : '';
+  const snd = eventsFor(g).length > 0; $('#sh-play').hidden = !snd; $('#sh-pctl').hidden = !snd; shO.hands = 'both'; $('#sh-hands').hidden = !handsOf(g); paintPctl(); stopPlay();
+  updDone();
+  $('.panel').scrollTop = 0;
+  $('#sheet').hidden = false; document.body.style.overflow = 'hidden'; $('#sh-x').focus({preventScroll: true});
+}
+function updDone() {
+  const o = shOpen, b = $('#sh-done'); if (!o) return;
+  b.hidden = !o.onDone; if (!o.onDone) return;
+  const d = o.done(); b.disabled = !o.canDone();
+  b.textContent = d ? (o.doneLabel || 'Done · tap to undo') : 'Mark as done';
+  b.className = 'btn' + (d ? '' : ' go');
+}
+function closeSheet() {
+  if (shClosing || $('#sheet').hidden) return;
+  stopPlay(); shOpen = null; document.body.style.overflow = '';
+  const sh = $('#sheet'), p = $('.panel'), from = shFrom;
+  const done = () => { if (!shClosing) return; shClosing = false; sh.hidden = true; p.style.transform = ''; [sh, p].forEach(el => el.getAnimations && el.getAnimations().forEach(a => { if (a.id === 'shx') a.cancel(); })); };
+  shClosing = true;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !p.animate) done();
+  else {
+    const wide = innerWidth >= 760, a = p.animate([{transform: p.style.transform || 'none', opacity: 1}, {transform: wide ? 'translateY(16px) scale(.97)' : 'translateY(105%)', opacity: wide ? 0 : 1}], {duration: wide ? 180 : 260, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards', id: 'shx'});
+    sh.animate([{opacity: 1}, {opacity: 0}], {duration: wide ? 180 : 260, easing: 'ease-in', fill: 'forwards', id: 'shx'});
+    a.onfinish = done; setTimeout(done, 400);
+  }
+  if (from && document.contains(from)) from.focus({preventScroll: true});
+}
+// once the sheet is scrolled to its top, drag it down to close it
+{
+  const p = $('.panel'); let d = null;
+  p.addEventListener('touchstart', e => { const t = e.touches[0]; if (e.touches.length > 1 || shClosing || e.target.closest('input, textarea, select, .kb, .metro')) { d = null; return; } d = {y: t.clientY, x: t.clientX, top: p.scrollTop <= 0, on: false, dy: 0, last: [[t.clientY, performance.now()]]}; }, {passive: true});
+  p.addEventListener('touchmove', e => {
+    if (!d) return; const t = e.touches[0], dy = t.clientY - d.y, dx = t.clientX - d.x;
+    if (!d.on) { if (!d.top || p.scrollTop > 0 || dy < 8 || Math.abs(dx) > dy) { if (Math.abs(dy) > 8 || Math.abs(dx) > 8) d = d.on ? d : null; return; } d.on = true; d.y = t.clientY; }
+    e.preventDefault(); d.dy = Math.max(0, t.clientY - d.y); p.style.transform = `translateY(${d.dy}px)`;
+    d.last.push([t.clientY, performance.now()]); if (d.last.length > 5) d.last.shift();
+  }, {passive: false});
+  const end = () => {
+    if (!d || !d.on) { d = null; return; }
+    const [a, b] = [d.last[0], d.last[d.last.length - 1]], v = (b[0] - a[0]) / Math.max(1, b[1] - a[1]), dy = d.dy; d = null;
+    if (dy > 110 || (v > .45 && dy > 30)) { closeSheet(); return; }
+    p.animate([{transform: `translateY(${dy}px)`}, {transform: 'none'}], {duration: 420, easing: 'cubic-bezier(.3,1.4,.5,1)'}); p.style.transform = '';
+  };
+  p.addEventListener('touchend', end); p.addEventListener('touchcancel', end);
+}
+const pl = {timers: [], playing: false, root: null};
+const shO = {speed: 1, loop: false, hands: 'both'};
+function hlIn(root, sel, i) { if (!root) return; root.querySelectorAll('.on').forEach(x => x.classList.remove('on')); if (sel) { const el = root.querySelectorAll(sel)[i]; if (el) el.classList.add('on'); } }
+function isClick(e, m) { return m === 96 && e.d <= .06; }
+function handsOf(g) { const ev = eventsFor(g); let lo = false, hi = false; ev.forEach(e => e.n.forEach(m => { if (isClick(e, m)) return; if (m < 60) lo = true; else hi = true; })); return lo && hi; }
+function stopPlay() { pl.timers.forEach(clearTimeout); pl.timers = []; pl.playing = false; hlIn(pl.root, null); updPlay(); }
+function playG(g, root, o) {
+  pl.timers.forEach(clearTimeout); pl.timers = []; ctx();
+  const sp = o.speed || 1;
+  let ev = eventsFor(g);
+  if (o.hands && o.hands !== 'both') ev = ev.map(e => Object.assign({}, e, {n: e.n.filter(m => isClick(e, m) || (o.hands === 'rh' ? m >= 60 : m < 60))})).filter(e => e.n.length);
+  if (!ev.length) { stopPlay(); return; }
+  pl.playing = true; pl.root = root;
+  ev.forEach(e => {
+    const t = e.t / sp, d = e.d / sp;
+    e.n.forEach(m => tone(m, t, d, e.v || (e.n.length > 2 ? .09 : .15)));
+    if (e.hl != null) pl.timers.push(setTimeout(() => hlIn(root, '.seqi', e.hl), t * 1000));
+    if (e.ci != null) pl.timers.push(setTimeout(() => hlIn(root, '.chips span', e.ci), t * 1000));
+  });
+  const len = o.loop ? Math.max(...ev.map(e => e.t + Math.min(e.d, 1.2))) / sp + .45 : Math.max(...ev.map(e => e.t + e.d)) / sp;
+  pl.timers.push(setTimeout(() => { if (o.loop && pl.playing) playG(g, root, o); else stopPlay(); }, len * 1000));
+  updPlay();
+}
+function updPlay() {
+  const shb = $('#sh-play'); if (shb) shb.textContent = pl.playing && pl.root === $('#sh-v') ? 'Stop' : 'Play it';
+  const ssb = document.getElementById('ss-play'); if (ssb) ssb.textContent = pl.playing && pl.root === document.getElementById('ss-vis') ? 'Stop' : 'Play it';
+}
+function paintPctl() {
+  document.querySelectorAll('#sh-pctl [data-sp]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.sp === shO.speed));
+  document.querySelector('#sh-pctl [data-loop]').setAttribute('aria-pressed', shO.loop);
+  document.querySelectorAll('#sh-pctl [data-hd]').forEach(b => b.setAttribute('aria-pressed', b.dataset.hd === shO.hands));
+}
+function playGuide() {
+  if (!shOpen) return;
+  if (pl.playing && pl.root === $('#sh-v')) { stopPlay(); return; }
+  playG(shOpen.g, $('#sh-v'), shO);
+}
+$('#sh-pctl').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.sp) shO.speed = +b.dataset.sp;
+  if (b.hasAttribute('data-loop')) shO.loop = !shO.loop;
+  if (b.dataset.hd) shO.hands = b.dataset.hd;
+  paintPctl();
+  if (pl.playing && pl.root === $('#sh-v') && shOpen) playG(shOpen.g, $('#sh-v'), shO);
+});
+function openQuest(id, from) {
+  const key = id.split('-')[0], n = +key.slice(1), i = +id.split('-')[1];
+  const isW = key[0] === 'w', chip = isW ? `Week ${n} · ${WEEKS[n - 1].q[i][0]}` : `${BOSSES[n - 1].name} · Hit ${i + 1}`;
+  openSheet({chip, cc: 'c' + (isW ? Math.floor((n - 1) / 4) : n - 1), title: isW ? WEEKS[n - 1].q[i][1] : BOSSES[n - 1].hp[i], g: resolveGuide(id), from, done: () => !!state.done[id], canDone: () => isOpen(key), onDone: () => toggle(id)});
+}
+function openStep(i, from) {
+  const n = curWeek(), w = WEEKS[n - 1], gid = i === 4 ? `w${n}-${w.q.findIndex(q => q[0] === 'Game tune')}` : 'r' + i;
+  openSheet({chip: `Today · Step ${i + 1} · ${ROUTINE[i][1]} min`, cc: 'c' + Math.floor((n - 1) / 4), title: i === 4 ? w.q.find(q => q[0] === 'Game tune')[1] : ROUTINE[i][0], g: resolveGuide(gid), from, done: () => !!state.practice.steps[i], canDone: () => true, onDone: () => (state.practice.steps[i] ? undoStep(i) : doneStep(i))});
+}
+function trackGuide(t) {
+  const [, ti, ga, ki, wk, sk] = t, theme = ki === 'Theme';
+  const vis = ki === 'Fanfare' ? {t: 'kb', notes: 'C3 C4 E4 G4 C5', lab: 'LH LH E G C', cap: 'Brass voicing: LH octave, RH chord'} : {t: 'flow', steps: theme ? ['Listen', 'Melody', 'Chords', 'Together'] : ['Listen', 'Hum', 'Find notes', 'Add a chord']};
+  return {how: `${sk}. From ${ga}; it opens in week ${wk}.`, steps: theme ? GAME('').steps : ['Listen to the original three or four times.', 'Hum it, then find the first note on the keyboard by trial and error.', 'Work out the rest one note at a time, then add a chord under the last note.', 'Play it once a day until it comes out without thinking.'], tip: {Jingle: 'Jingles are short enough to learn completely by ear: one note at a time.', Fanfare: 'Play it like brass: LH root in octaves, RH full triads, firm and slightly detached.', Theme: 'Look for an arrangement marked easy or beginner, and learn it four bars at a time.'}[ki], vis};
+}
+function openTrack(id, from) {
+  const t = VAULT[+id.slice(1)];
+  openSheet({chip: `${t[0]} · ${t[3]}`, cc: 'c' + Math.min(2, Math.floor((t[4] - 1) / 4)), title: t[1], g: trackGuide(t), from, done: () => !!state.vault[id], canDone: () => isOpen('w' + t[4]), onDone: () => vtoggle(id)});
+}
+$('#sh-x').addEventListener('click', closeSheet);
+$('#sh-close').addEventListener('click', closeSheet);
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && shOpen) { closeSheet(); e.stopImmediatePropagation(); } });
+$('#sh-play').addEventListener('click', playGuide);
+$('#sh-done').addEventListener('click', () => { if (!shOpen || !shOpen.canDone()) return; shOpen.onDone(); updDone(); });
+$('#sh-act').addEventListener('click', () => {
+  const a = shOpen && shOpen.g.act; if (!a) return; closeSheet();
+  if (a === 'keys') { game = 'keys'; kf = {on: false}; }
+  else { game = 'chords'; kf = {on: false}; if (cb.mode !== a) { cb.mode = a; cb.target = null; cb.fan = null; cb.run = 0; } }
+  location.hash = '#games'; renderGame();
+});
+
+/* ---------- metronome ---------- */
+const metro = {on: false, next: 0, beat: 0, id: null};
+function click(t, acc) { const a = ac, o = a.createOscillator(), g = a.createGain(); quietUntil = Math.max(quietUntil, performance.now() + (t - a.currentTime) * 1000 + 90); o.type = 'sine'; o.frequency.value = acc ? 1760 : 1320; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(acc ? .32 : .22, t + .002); g.gain.exponentialRampToValueAtTime(0.0001, t + .06); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + .08); }
+function beatOn(b) { const m = state.metro; return m.mode === 'jazz' && m.beats === 4 ? (b === 1 || b === 3) : true; }
+function metroTick() {
+  const a = ac; if (!a || !metro.on) return;
+  while (metro.next < a.currentTime + .12) {
+    const m = state.metro, b = metro.beat % m.beats, when = metro.next;
+    if (beatOn(b)) click(when, b === 0 && m.mode !== 'jazz');
+    setTimeout(() => flashBeat(b), Math.max(0, (when - a.currentTime) * 1000));
+    metro.next += 60 / m.bpm; metro.beat++;
+  }
+}
+function metroStart() { const a = ctx(); if (!a) return; metro.on = true; metro.beat = 0; metro.next = a.currentTime + .08; clearInterval(metro.id); metro.id = setInterval(metroTick, 25); renderMetros(); }
+function metroStop() { metro.on = false; clearInterval(metro.id); renderMetros(); }
+function flashBeat(b) { document.querySelectorAll('.mdots').forEach(r => r.querySelectorAll('.mdot').forEach((d, i) => d.classList.toggle('on', i === b && metro.on))); }
+function metroHtml(k) {
+  const m = state.metro;
+  return `<div class="mrow"><button class="btn" data-mt="minus" aria-label="Slower">−</button><div class="mbpm"><b class="mbpmv">${m.bpm}</b><small>BPM</small></div><button class="btn" data-mt="plus" aria-label="Faster">+</button><button class="btn gold" data-mt="toggle">${metro.on ? 'Stop' : 'Start'}</button></div>` +
+    `<input type="range" id="bpm-${k}" min="40" max="200" step="1" value="${m.bpm}" data-mt="bpm" aria-label="Tempo in beats per minute">` +
+    `<div class="mrow"><div class="seg" role="group" aria-label="Beats per bar"><button data-mt="b4" aria-pressed="${m.beats === 4}">4 beats</button><button data-mt="b3" aria-pressed="${m.beats === 3}">3 beats</button></div><div class="seg" role="group" aria-label="Clicks"><button data-mt="all" aria-pressed="${m.mode !== 'jazz' || m.beats === 3}">Every beat</button><button data-mt="jazz" aria-pressed="${m.mode === 'jazz' && m.beats === 4}" ${m.beats === 3 ? 'disabled' : ''}>2 and 4</button></div></div>` +
+    `<div class="mdots" aria-hidden="true">${Array.from({length: m.beats}, (_, i) => `<span class="mdot${i === 0 && m.mode !== 'jazz' ? ' acc' : ''}${beatOn(i) ? '' : ' mute'}"></span>`).join('')}</div>`;
+}
+function renderMetros() { document.querySelectorAll('[data-metro]').forEach(el => { el.innerHTML = metroHtml(el.dataset.metro); }); }
+function setBpm(v) { state.metro.bpm = Math.min(200, Math.max(40, Math.round(v))); document.querySelectorAll('.mbpmv').forEach(x => { x.textContent = state.metro.bpm; }); document.querySelectorAll('[data-mt="bpm"]').forEach(x => { x.value = state.metro.bpm; }); }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-mt]'); if (!b || b.disabled || b.tagName === 'INPUT') return;
+  const k = b.dataset.mt, m = state.metro;
+  if (k === 'toggle') { metro.on ? metroStop() : metroStart(); return; }
+  if (k === 'minus') setBpm(m.bpm - 4);
+  if (k === 'plus') setBpm(m.bpm + 4);
+  if (k === 'b4') m.beats = 4;
+  if (k === 'b3') m.beats = 3;
+  if (k === 'all') m.mode = 'all';
+  if (k === 'jazz') m.mode = 'jazz';
+  if (k !== 'minus' && k !== 'plus') renderMetros();
+  save();
+});
+document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.mt === 'bpm') setBpm(+e.target.value); });
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.mt === 'bpm') save(); });
+
+/* ---------- weekly challenge + streak freezes ---------- */
+const CHAL = [
+  {k: 'days', n: 5, t: 'Finish your practice session on 5 days this week'},
+  {k: 'chords', n: 30, t: 'Build 30 chords in Chord Builder'},
+  {k: 'ear', n: 25, t: 'Answer 25 Ear Trainer questions correctly'},
+  {k: 'quests', n: 6, t: 'Tick off 6 quests or boss hits'},
+  {k: 'keys', n: 3, t: 'Score 10 out of 10 in Key Finder three times'},
+  {k: 'reviews', n: 3, t: 'Finish three 5-minute reviews'},
+  {k: 'vault', n: 2, t: 'Learn 2 tracks from the vault'},
+  {k: 'fanfares', n: 5, t: 'Build 5 fanfare cadences in Chord Builder'}
+];
+function weekStart() { const d = new Date(); return shift(today(), -((d.getDay() + 6) % 7)); }
+function curChal() { const [y, m, d] = weekStart().split('-').map(Number); return CHAL[Math.floor((Date.UTC(y, m - 1, d) - Date.UTC(2024, 0, 1)) / 6048e5) % CHAL.length]; }
+function ensureWeek() { const id = weekStart(); if (state.wk.id !== id) state.wk = {id, c: {}, done: false}; }
+function wkProg() { ensureWeek(); const c = curChal(); return c.k === 'days' ? state.sessions.filter(d => d >= state.wk.id).length : Math.max(0, state.wk.c[c.k] || 0); }
+function checkWeek() {
+  ensureWeek(); const c = curChal();
+  if (!state.wk.done && wkProg() >= c.n) {
+    state.wk.done = true; state.wkDone++; addXP(150); state.freezes = Math.min(2, state.freezes + 1);
+    toast('Weekly challenge complete! +150 XP and a streak freeze', true); fanfare(); checkTrophies();
+  }
+}
+function bump(k, n = 1) { ensureWeek(); state.wk.c[k] = Math.max(0, (state.wk.c[k] || 0) + n); checkWeek(); }
+function applyFreezes() {
+  const S = new Set(state.sessions), F = new Set(state.frozen); if (!S.size || !state.freezes) return;
+  let d = shift(today(), -1); const gap = [];
+  while (!S.has(d) && !F.has(d) && gap.length <= 3) { gap.push(d); d = shift(d, -1); }
+  if (!gap.length || (!S.has(d) && !F.has(d)) || gap.length > state.freezes) return;
+  gap.forEach(x => state.frozen.push(x)); state.freezes -= gap.length;
+  toast(`Streak freeze used: your ${streak()}-day streak is safe`, true); save();
+}
+function renderWeek() {
+  const c = curChal(), p = Math.min(wkProg(), c.n);
+  $('#wk-t').textContent = c.t + '.';
+  $('#wk-bar').style.width = (p / c.n * 100) + '%';
+  $('#wk-p').textContent = state.wk.done ? 'Done! +150 XP and a streak freeze earned. A new challenge arrives on Monday.' : `${p} of ${c.n} · Reward: +150 XP and a streak freeze`;
+  $('#wk-f').innerHTML = `<span>Streak freezes</span><i class="${state.freezes >= 1 ? '' : 'off'}"></i><i class="${state.freezes >= 2 ? '' : 'off'}"></i><small class="sub" style="margin:0">A freeze saves your streak if you miss a day.</small>`;
+}
+
+/* ---------- 5-minute review ---------- */
+function hashStr(t) { let h = 2166136261; for (const ch of t) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function ensureReview() {
+  const t = today(); if (state.review.date === t && state.review.ids.length) return;
+  const pool = []; WEEKS.forEach(w => { if (isDone('w' + w.n)) w.q.forEach((_, i) => pool.push(`w${w.n}-${i}`)); });
+  let seed = hashStr(t) % 2147483646 + 1; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const ids = []; while (pool.length && ids.length < 4) ids.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+  state.review = {date: t, ids, done: ids.map(() => 0), awarded: false};
+}
+function toggleReview(j) {
+  const rv = state.review; if (j < 0 || j >= rv.ids.length) return;
+  rv.done[j] = rv.done[j] ? 0 : 1;
+  if (rv.done[j]) toastUndo('Review item done', () => toggleReview(j));
+  const all = rv.done.every(Boolean);
+  if (all && !rv.awarded) { rv.awarded = true; state.reviewsTotal++; addXP(30); bump('reviews'); toast('Review complete! +30 XP', true); fanfare(); }
+  if (!all && rv.awarded) { rv.awarded = false; state.reviewsTotal = Math.max(0, state.reviewsTotal - 1); addXP(-30); bump('reviews', -1); }
+  checkTrophies(); save(); renderAll();
+}
+function renderReview() {
+  ensureReview(); const rv = state.review;
+  if (!rv.ids.length) { $('#rv-sub').textContent = 'Your first review opens when you clear Week 1. Until then, a Key Finder round makes a great warm-up.'; $('#rv-list').innerHTML = ''; $('#rv-done').innerHTML = '<button class="btn" data-goto="keys">Open Key Finder</button>'; return; }
+  $('#rv-sub').textContent = `Four quick refreshers from weeks you have cleared. Play each one once: +30 XP when all four are done. ${rv.done.filter(Boolean).length} of ${rv.ids.length} done today.`;
+  $('#rv-list').innerHTML = rv.ids.map((id, j) => { const n = +id.slice(1).split('-')[0], i = +id.split('-')[1], q = WEEKS[n - 1].q[i], on = !!rv.done[j]; return `<li class="q${on ? ' on' : ''}"><button class="box" data-rv="${j}" aria-pressed="${on}" aria-label="Mark review item done"></button><button class="qi" data-rvg="${j}"><span class="txt"><b>Week ${n} · ${q[0]}</b>${q[1]}</span><span class="more">How to do it ›</span></button><span class="pts">${on ? 'Done' : ''}</span></li>`; }).join('');
+  $('#rv-done').innerHTML = rv.awarded ? '<div class="banner"><span>Review complete for today!</span></div>' : '';
+}
+$('#review').addEventListener('click', e => {
+  const b = e.target.closest('[data-rv]'); if (b) { toggleReview(+b.dataset.rv); return; }
+  const g = e.target.closest('[data-rvg]'); if (g) { const j = +g.dataset.rvg, id = state.review.ids[j], n = +id.slice(1).split('-')[0], i = +id.split('-')[1]; openSheet({chip: `Review · Week ${n}`, cc: 'c' + Math.floor((n - 1) / 4), title: WEEKS[n - 1].q[i][1], g: resolveGuide(id), from: g, done: () => !!state.review.done[j], canDone: () => true, onDone: () => toggleReview(j)}); return; }
+  const k = e.target.closest('[data-goto]'); if (k) { game = 'keys'; kf = {on: false}; location.hash = '#games'; renderGame(); }
+});
+
+/* ---------- today banner ---------- */
+function renderTbar() {
+  const ps = state.practice.date === today() ? state.practice.steps : [0, 0, 0, 0, 0], cnt = ps.filter(Boolean).length, c = curChal();
+  const done = state.sessions.includes(today());
+  $('#tb-t').textContent = done ? `Session done today · ${streak()}-day streak` : `Today's session: ${cnt} of 5 steps`;
+  $('#tb-s').textContent = `This week: ${c.t.charAt(0).toLowerCase() + c.t.slice(1)} (${Math.min(wkProg(), c.n)}/${c.n})`;
+  const go = $('#tb-go'); go.textContent = done ? '5-minute review' : cnt ? 'Continue session' : "Start today's session";
+  go.toggleAttribute('data-sess', !done); go.toggleAttribute('data-goreview', done);
+  const ps2 = $('#pstart'); ps2.textContent = done ? 'Session done · run it again' : cnt ? 'Continue guided session' : 'Start guided session';
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-goreview]')) { location.hash = '#practice'; setTimeout(() => $('#review').scrollIntoView({block: 'start'}), 60); return; }
+  if (e.target.closest('[data-sess]')) openSession();
+});
+
+/* ---------- guided session ---------- */
+const ss = {i: 0, xp0: 0, left: 0, end: 0, run: false, id: null, from: null};
+function sessIds() {
+  const n = curWeek(), w = WEEKS[n - 1], f = k => w.q.findIndex(q => q[0] === k);
+  const li = f('Learn'), ex = f('Exercise'), tu = f('Tune') >= 0 ? f('Tune') : w.q.findLastIndex(q => q[0] === 'Exercise'), gi = f('Game tune');
+  return {n, w, ids: ['r0', `w${n}-${li}`, `w${n}-${ex}`, `w${n}-${tu}`, `w${n}-${gi}`], focus: [ROUTINE[0][2], 'This week: ' + w.q[li][1], w.q[ex][1], w.q[tu][1], w.q[gi][1]]};
+}
+function openSession() {
+  ctx(); renderPractice();
+  const ps = state.practice.steps, first = ps.findIndex(x => !x);
+  Object.assign(ss, {i: first < 0 ? 0 : first, xp0: state.xp, from: document.activeElement});
+  setStepClock(); $('#sess').hidden = false; document.body.style.overflow = 'hidden'; renderSession(); $('#ss-x').focus();
+}
+function closeSession() { stopSessClock(); stopPlay(); if (metro.on) metroStop(); $('#sess').hidden = true; document.body.style.overflow = ''; renderAll(); if (ss.from && document.contains(ss.from)) ss.from.focus(); }
+function setStepClock() { stopSessClock(); ss.left = ss.i < 5 ? ROUTINE[ss.i][1] * 60 : 0; }
+function stopSessClock() { ss.run = false; clearInterval(ss.id); }
+function sessClock() {
+  if (ss.run) { stopSessClock(); renderSessCtl(); return; }
+  ctx(); ss.run = true; ss.end = Date.now() + ss.left * 1000; clearInterval(ss.id);
+  ss.id = setInterval(() => { ss.left = Math.max(0, Math.round((ss.end - Date.now()) / 1000)); const c = document.getElementById('ss-clock'); if (c) c.textContent = mmss(ss.left); if (!ss.left) { stopSessClock(); chime(); renderSessCtl(); } }, 250);
+  renderSessCtl();
+}
+function renderSessCtl() { const b = document.getElementById('ss-tgo'); if (b) b.textContent = ss.run ? 'Pause timer' : ss.left ? (ss.left < ROUTINE[ss.i][1] * 60 ? 'Resume timer' : 'Start timer') : 'Time is up'; }
+function renderSession() {
+  const dots = $('#ss-dots'), ps = state.practice.steps;
+  dots.innerHTML = ROUTINE.map((_, i) => `<i class="${ps[i] ? 'done' : ''}${i === ss.i ? ' now' : ''}"></i>`).join('');
+  const body = $('#ss-body');
+  if (ss.i >= 5) {
+    const gained = state.xp - ss.xp0, c = curChal(), all = ps.every(Boolean);
+    body.innerHTML = `<div class="finale"><span class="chip c0">${all ? 'Session complete' : 'Session paused'}</span><h2>${all ? 'Great practice!' : 'Nice work so far'}</h2><div class="big">+${Math.max(0, gained)} XP</div><p class="sub">${streak()}-day streak · this week: ${Math.min(wkProg(), c.n)} of ${c.n} toward the challenge</p><div class="ssrow">${state.review.ids.length && !state.review.awarded ? '<button class="btn gold" id="ss-rev">5-minute review</button>' : ''}<button class="btn" id="ss-end">Back to the map</button></div></div>`;
+    return;
+  }
+  const S = sessIds(), id = S.ids[ss.i], g = resolveGuide(id), v = g.vis || {t: 'flow', steps: ['Listen', 'Melody', 'Chords', 'Together']}, done = !!ps[ss.i], [name, min] = ROUTINE[ss.i];
+  body.innerHTML = `<span class="chip c${Math.floor((S.n - 1) / 4)}">Step ${ss.i + 1} of 5 · ${min} min · Week ${S.n}</span><h2>${name}</h2><p class="focus">${S.focus[ss.i]}</p>` +
+    `<div class="vis" id="ss-vis">${visHtml(v)}${v.cap ? `<p class="cap">${v.cap}</p>` : ''}</div>` +
+    `<div class="ssrow">${eventsFor(g).length ? '<button class="btn gold" id="ss-play">Play it</button>' : ''}<button class="btn" id="ss-how">How to</button></div>` +
+    `<div class="clockbig" id="ss-clock" aria-live="off">${mmss(ss.left)}</div><div class="ssrow"><button class="btn" id="ss-tgo">Start timer</button></div>` +
+    (ss.i >= 1 && ss.i <= 3 ? '<div class="metro" data-metro="sess"></div>' : '') +
+    `<div class="endrow">${ss.i ? '<button class="btn" id="ss-back">Back</button>' : ''}<button class="btn" id="ss-skip">Skip</button><button class="btn go" id="ss-next">${done ? 'Next step' : 'Done · next step'}</button></div>` +
+    (done ? '<p class="sub" style="text-align:right;margin-top:6px">Already done today.</p>' : '');
+  renderSessCtl(); renderMetros(); updPlay();
+}
+$('#sess').addEventListener('click', e => {
+  const bt = e.target.closest ? e.target.closest('button') : null, id = bt ? bt.id : '';
+  if (id === 'ss-x' || id === 'ss-end') { closeSession(); return; }
+  if (id === 'ss-rev') { closeSession(); location.hash = '#practice'; setTimeout(() => $('#review').scrollIntoView({block: 'start'}), 60); return; }
+  if (id === 'ss-tgo') { sessClock(); return; }
+  if (id === 'ss-play') { const S = sessIds(), g = resolveGuide(S.ids[ss.i]), root = document.getElementById('ss-vis'); if (pl.playing && pl.root === root) stopPlay(); else playG(g, root, {speed: 1}); return; }
+  if (id === 'ss-how') { const S = sessIds(), w = S.w; openSheet({chip: `Step ${ss.i + 1} · ${ROUTINE[ss.i][0]}`, cc: 'c' + Math.floor((S.n - 1) / 4), title: S.focus[ss.i], g: resolveGuide(S.ids[ss.i]), from: bt}); return; }
+  if (id === 'ss-back') { stopPlay(); ss.i = Math.max(0, ss.i - 1); setStepClock(); renderSession(); return; }
+  if (id === 'ss-skip') { stopPlay(); ss.i++; setStepClock(); renderSession(); return; }
+  if (id === 'ss-next') { stopPlay(); if (!state.practice.steps[ss.i]) doneStep(ss.i); ss.i++; while (ss.i < 5 && state.practice.steps[ss.i]) ss.i++; setStepClock(); renderSession(); return; }
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sess').hidden && !shOpen) closeSession(); });
+
+/* ---------- listening: microphone + MIDI ---------- */
+const LI = {on: false, test: false, src: 'none', stream: null, node: null, an: null, td: null, fd: null, id: null, stable: {m: null, n: 0}, last: {m: null, t: 0}, env: 0, silent: 0, attack: false, chordN: 0, midi: null, midiCount: 0, held: new Set(), hint: 0};
+function yin(b, sr) {
+  const half = b.length >> 1, d = new Float32Array(half);
+  for (let tau = 1; tau < half; tau++) { let sum = 0; for (let i = 0; i < half; i++) { const x = b[i] - b[i + tau]; sum += x * x; } d[tau] = sum; }
+  d[0] = 1; let run = 0;
+  for (let tau = 1; tau < half; tau++) { run += d[tau]; d[tau] = run ? d[tau] * tau / run : 1; }
+  const minT = Math.max(2, Math.floor(sr / 1500)), maxT = Math.min(half - 2, Math.floor(sr / 55));
+  let tau = -1;
+  for (let t = minT; t < maxT; t++) { if (d[t] < .15) { while (t + 1 < maxT && d[t + 1] < d[t]) t++; tau = t; break; } }
+  if (tau < 0) return null;
+  const x0 = d[tau - 1], x1 = d[tau], x2 = d[tau + 1], den = x0 + x2 - 2 * x1;
+  return sr / (tau + (den ? (x0 - x2) / (2 * den) : 0));
+}
+const toMidi = f => Math.round(69 + 12 * Math.log2(f / 440));
+function polyNotes(fd, sr, fft) {
+  const bin = sr / fft, lo = Math.max(2, Math.floor(70 / bin)), hi = Math.min(fd.length - 2, Math.ceil(2300 / bin));
+  let max = -Infinity; for (let k = lo; k <= hi; k++) if (fd[k] > max) max = fd[k];
+  if (max < -80) return [];
+  const thr = max - 22, pk = [];
+  for (let k = lo; k <= hi; k++) { const v = fd[k]; if (v > thr && v > fd[k - 1] && v >= fd[k + 1]) { const a = fd[k - 1], c = fd[k + 1], den = a - 2 * v + c; pk.push({f: (k + (den ? .5 * (a - c) / den : 0)) * bin, a: Math.pow(10, v / 20)}); } }
+  const top = pk.sort((x, y) => y.a - x.a).slice(0, 14).sort((x, y) => x.f - y.f), keep = [];
+  top.forEach(p => { if (!keep.some(q => { const r = p.f / q.f, n = Math.round(r); return n >= 2 && n <= 8 && Math.abs(r - n) < .035 * n && p.a < q.a * 1.6; })) keep.push(p); });
+  if (!keep.length) return [];
+  const amax = Math.max(...keep.map(p => p.a));
+  return [...new Set(keep.filter(p => p.a > amax * .16).map(p => toMidi(p.f)))].slice(0, 6);
+}
+function nameOf(m) { const pc = ((m % 12) + 12) % 12; return (WHITE.has(pc) ? SH[pc] : SH[pc] + '/' + FL[pc]) + (Math.floor(m / 12) - 1); }
+function chordHit(notes, pcs) { const got = new Set(notes.map(m => ((m % 12) + 12) % 12)); const hitN = pcs.filter(p => got.has(p)).length, extra = [...got].filter(p => !pcs.includes(p)).length; return hitN === pcs.length && extra <= 1; }
+async function midiOn() {
+  if (LI.midi || !navigator.requestMIDIAccess) return LI.midiCount;
+  try {
+    const acc = await navigator.requestMIDIAccess(); LI.midi = acc;
+    const bind = () => { let n = 0; acc.inputs.forEach(inp => { inp.onmidimessage = midiMsg; n++; }); LI.midiCount = n; updListenUI(); };
+    bind(); acc.onstatechange = bind;
+  } catch (e) { LI.midi = null; }
+  return LI.midiCount;
+}
+function midiMsg(e) {
+  const [st, note, vel] = e.data, cmd = st & 0xf0;
+  if (cmd === 0x90 && vel > 0) { LI.held.add(note); if (LI.on || LI.test) { heardNote(note); heardNotes([...LI.held]); } }
+  else if (cmd === 0x80 || (cmd === 0x90 && vel === 0)) { LI.held.delete(note); if (LI.on || LI.test) showHear([...LI.held]); }
+}
+async function micOn() {
+  const a = ctx(); if (!a) return false;
+  if (LI.stream) return true;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('This browser cannot use the microphone. Try Safari or Chrome.'); return false; }
+  micLive = true; audioMode();
+  try { LI.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}}); }
+  catch (e) { micLive = false; audioMode(); toast('The microphone is blocked. Allow it for this site in your browser settings, then try again.'); return false; }
+  LI.node = a.createMediaStreamSource(LI.stream); LI.an = a.createAnalyser(); LI.an.fftSize = 8192; LI.an.smoothingTimeConstant = 0; LI.node.connect(LI.an);
+  LI.td = new Float32Array(LI.an.fftSize); LI.fd = new Float32Array(LI.an.frequencyBinCount);
+  clearInterval(LI.id); LI.id = setInterval(frame, 40);
+  return true;
+}
+function micOff() { clearInterval(LI.id); LI.id = null; try { if (LI.stream) LI.stream.getTracks().forEach(t => t.stop()); } catch (e) {} LI.stream = null; LI.node = null; LI.an = null; micLive = false; audioMode(); }
+async function listenOnNow() {
+  ctx();
+  const n = await midiOn();
+  if (n > 0) { LI.on = true; LI.src = 'midi'; updListenUI(); renderGame(); return; }
+  if (await micOn()) { LI.on = true; LI.src = 'mic'; updListenUI(); renderGame(); }
+}
+function listenOff() { LI.on = false; if (!LI.test) micOff(); LI.src = 'none'; showHear([]); updListenUI(); if (!$('#v-games').hidden) renderGame(); }
+function frame() {
+  const an = LI.an; if (!an || !ac) return;
+  an.getFloatTimeDomainData(LI.td);
+  const w = LI.td.subarray(LI.td.length - 2048);
+  let rms = 0; for (let i = 0; i < w.length; i++) rms += w[i] * w[i]; rms = Math.sqrt(rms / w.length);
+  if (LI.test) $('#mic-lvl').style.width = Math.min(100, rms * 500) + '%';
+  const gate = .003 + (10 - state.sens) * .0035;
+  if (performance.now() < quietUntil || rms < gate) {
+    LI.silent++; LI.env = rms;
+    if (LI.silent > 3) { LI.stable = {m: null, n: 0}; LI.last.m = null; LI.chordN = 0; showHear([]); }
+    return;
+  }
+  if (rms > LI.env * 1.7 && rms > gate * 2) { LI.attack = true; LI.stable = {m: null, n: 0}; }
+  LI.env = LI.env * .6 + rms * .4; LI.silent = 0;
+  const f = yin(w, ac.sampleRate), m = f ? toMidi(f) : null;
+  an.getFloatFrequencyData(LI.fd);
+  const poly = polyNotes(LI.fd, ac.sampleRate, an.fftSize);
+  if (m != null && m >= 36 && m <= 96) { if (LI.stable.m === m) LI.stable.n++; else LI.stable = {m, n: 1}; }
+  if (LI.stable.n >= 4) { const t = performance.now(); if (LI.stable.m !== LI.last.m || (LI.attack && t - LI.last.t > 200)) { LI.last = {m: LI.stable.m, t}; LI.attack = false; heardNote(LI.stable.m); } }
+  heardNotes(poly.length ? poly : (m != null ? [m] : []));
+}
+function showHear(notes) {
+  kb.querySelectorAll('.hear-on').forEach(b => b.classList.remove('hear-on'));
+  if (notes.length) {
+    const keys = [...kb.querySelectorAll('.k')], ms = keys.map(b => +b.dataset.m);
+    notes.forEach(n => { let b = keys[ms.indexOf(n)]; if (!b) { const i = ms.findIndex(x => x % 12 === ((n % 12) + 12) % 12); b = keys[i]; } if (b) b.classList.add('hear-on'); });
+  }
+  const now = performance.now();
+  if (now - LI.hint > 150 || !notes.length) { LI.hint = now; updHearLine(notes); }
+}
+function updHearLine(notes) {
+  const el = $('#hear'); if (!el) return;
+  if (!LI.on) { el.classList.remove('on'); el.textContent = 'Tap the keys, or turn on Listen to my piano to play on your real piano.'; return; }
+  el.classList.add('on');
+  const via = LI.src === 'midi' ? 'MIDI keyboard' : 'microphone';
+  el.textContent = notes.length ? `Hearing (${via}): ${notes.slice().sort((a, b) => a - b).map(nameOf).join(' ')}` : `Listening through the ${via}…`;
+}
+function heardNote(m) {
+  if (LI.test) { $('#mic-note').textContent = nameOf(m); return; }
+  if (!LI.on || $('#v-games').hidden) return;
+  if (game === 'keys' || game === 'play') hit(m, true);
+}
+function heardNotes(notes) {
+  if (LI.test) { if (notes.length) $('#mic-poly').textContent = 'Hearing: ' + notes.slice().sort((a, b) => a - b).map(nameOf).join(' '); return; }
+  if (!LI.on || $('#v-games').hidden) return;
+  showHear(notes);
+  if (game === 'chords' && cb.target && !cb.revealed && !cb.busy && notes.length) {
+    if (chordHit(notes, cb.target.pcs)) { if (++LI.chordN >= (LI.src === 'midi' ? 1 : 4)) { LI.chordN = 0; cb.sel = new Set(voice(cb.target)); cb.fromPiano = true; chordAction('check'); } }
+    else LI.chordN = 0;
+  }
+  if (game === 'ear' && ear.answered && ear.t && !ear.echo && notes.length && chordHit(notes, ear.t.pcs)) {
+    if (++LI.chordN >= (LI.src === 'midi' ? 1 : 4)) { LI.chordN = 0; ear.echo = true; addXP(2); state.heard++; ear.msg = `You played ${ear.t.sym} back on your piano! +2 XP`; checkTrophies(); save(); renderHUD(); renderGame(); }
+  }
+}
+function updListenUI() {
+  const b = $('#lis'); if (b) { b.setAttribute('aria-pressed', LI.on); b.textContent = LI.on ? (LI.src === 'midi' ? 'Listening: MIDI keyboard' : 'Listening: microphone') : 'Listen to my piano'; }
+  updHearLine([]);
+  const st = $('#midi-st'); if (st) st.textContent = !navigator.requestMIDIAccess ? 'MIDI keyboards: not supported in this browser (they work in Chrome or Edge on a computer, and on Android).' : LI.midiCount ? `MIDI keyboard connected (${LI.midiCount}). Piano Quest will use it instead of the microphone.` : 'No MIDI keyboard connected. Plug one in by USB to use it instead of the microphone.';
+  const t = $('#mic-test'); if (t) t.textContent = LI.test ? 'Stop test' : 'Test microphone';
+}
+$('#lis').addEventListener('click', () => { if (LI.on) listenOff(); else listenOnNow(); });
+async function startTest() { ctx(); await midiOn(); if (await micOn()) { LI.test = true; $('#mic-note').textContent = '…'; $('#mic-poly').textContent = 'Play one note, then a chord.'; } updListenUI(); }
+function stopTest() { LI.test = false; if (!LI.on || LI.src !== 'mic') micOff(); $('#mic-lvl').style.width = '0'; updListenUI(); }
+$('#mic-test').addEventListener('click', () => { if (LI.test) stopTest(); else startTest(); });
+$('#sens').addEventListener('input', e => { state.sens = +e.target.value; $('#sens-v').textContent = `(${state.sens} of 10)`; });
+$('#sens').addEventListener('change', () => save());
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (LI.on) listenOff(); if (LI.test) stopTest(); if (metro.on) metroStop(); } });
+
+/* ---------- play-along (wait mode) ---------- */
+const PA = [
+  {id: 'five', t: 'C five-finger pattern', src: 'Warm-up exercise', notes: 'C4 D4 E4 F4 G4 F4 E4 D4 C4'},
+  {id: 'ocarina', t: 'The five ocarina notes', src: 'D F A B D, as on your ocarina', notes: 'D4 F4 A4 B4 D5 B4 A4 F4 D4'},
+  {id: 'ode', t: 'Ode to Joy', src: 'Beethoven, public domain', notes: 'E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4 D4 D4 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4 C4 C4'},
+  {id: 'saints', t: 'When the Saints Go Marching In', src: 'Traditional, public domain', notes: 'C4 E4 F4 G4 C4 E4 F4 G4 C4 E4 F4 G4 E4 C4 E4 D4'},
+  {id: 'tetris', t: 'Korobeiniki (the Tetris theme)', src: 'Russian folk song, public domain', notes: 'E5 B4 C5 D5 C5 B4 A4 A4 C5 E5 D5 C5 B4 C5 D5 E5 C5 A4 A4'},
+  {id: 'cscale', t: 'C major scale', src: 'Scale exercise', notes: 'C4 D4 E4 F4 G4 A4 B4 C5 B4 A4 G4 F4 E4 D4 C4'},
+  {id: 'fblues', t: 'F blues scale', src: 'Week 10 scale', notes: 'F4 Ab4 Bb4 B4 C5 Eb5 F5 Eb5 C5 B4 Bb4 Ab4 F4'}
+];
+PA.forEach(x => { x.notes = x.notes.split(' '); });
+const pa = {song: 0, i: 0, miss: 0, strict: false, msg: '', t0: 0};
+function paReset() { Object.assign(pa, {i: 0, miss: 0, msg: '', t0: 0}); }
+function paTarget(m) { const n = M(PA[pa.song].notes[pa.i]); return pa.strict ? m === n : ((m - n) % 12 + 12) % 12 === 0; }
+function paAnswer(m) {
+  const sg = PA[pa.song]; if (pa.i >= sg.notes.length) return;
+  if (!pa.t0) pa.t0 = Date.now();
+  if (paTarget(m)) {
+    flash(m, 'ok', 300); pa.i++; pa.msg = ''; buzz.ok();
+    if (pa.i >= sg.notes.length) {
+      const clean = !pa.miss, xp = 10 + (clean ? 10 : 0), secs = Math.round((Date.now() - pa.t0) / 1000);
+      state.paDone++; if (clean) state.paClean++; addXP(xp); fanfare();
+      pa.msg = `${sg.t} in ${secs} seconds with ${pa.miss} slip${pa.miss === 1 ? '' : 's'}. +${xp} XP`;
+      checkTrophies(); save(); renderHUD();
+    }
+  } else { pa.miss++; flash(m, 'bad', 500); buzz.bad(); pa.msg = `That was ${nameOf(m).replace(/\d+$/, '')}. Look for the gold key.`; }
+  renderGame();
+}
+document.addEventListener('change', e => { if (e.target.id === 'pa-sel') { pa.song = +e.target.value; paReset(); renderGame(); } });
+
+/* ---------- backup and restore ---------- */
+const saveCode = () => 'PQ1:' + btoa(unescape(encodeURIComponent(JSON.stringify(state))));
+function readCode(txt) {
+  const t = (txt || '').trim(); if (!t) return null;
+  try { return norm(JSON.parse(t.startsWith('PQ1:') ? decodeURIComponent(escape(atob(t.slice(4)))) : t)); } catch (e) { return null; }
+}
+let armed = null;
+function restore(r, src) {
+  const msg = $('#bk-msg');
+  if (!r) { msg.textContent = "That doesn't look like a Piano Quest save. Check that you copied the whole code."; return; }
+  if (armed !== src) { armed = src; msg.textContent = `This replaces your current progress with a save at level ${lvl(r.xp).l} (${r.xp} XP). Press the same button again to confirm.`; setTimeout(() => { if (armed === src) armed = null; }, 6000); return; }
+  armed = null; state = r; state.updated = Date.now(); save(); renderAll(); msg.textContent = `Progress restored: level ${lvl(state.xp).l}, ${state.xp} XP.`; toast('Progress restored', true);
+}
+$('#bk-dl').addEventListener('click', async () => {
+  const name = `piano-quest-backup-${today()}.json`, json = JSON.stringify(state, null, 1);
+  try { const f = new File([json], name, {type: 'application/json'}); if (navigator.canShare && navigator.canShare({files: [f]})) { await navigator.share({files: [f], title: 'Piano Quest backup'}); $('#bk-msg').textContent = 'Backup shared. Save it to Files or iCloud Drive to keep it safe.'; return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const blob = new Blob([json], {type: 'application/json'}), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000); $('#bk-msg').textContent = 'Backup downloaded. Keep it somewhere safe, like iCloud Drive.';
+});
+$('#bk-copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(saveCode()); $('#bk-msg').textContent = 'Save code copied. Paste it into Piano Quest on another device to continue there.'; } catch (e) { $('#bk-text').value = saveCode(); $('#bk-text').closest('details').open = true; $('#bk-msg').textContent = 'Copy the code from the box below.'; } });
+$('#bk-file').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (!f) return; f.text().then(t => { armed = 'file'; restore(readCode(t), 'file'); e.target.value = ''; }); });
+$('#bk-apply').addEventListener('click', () => restore(readCode($('#bk-text').value), 'paste'));
+
+/* ---------- install banner ---------- */
+let bip = null;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function showIbar() {
+  let off = false; try { off = localStorage.getItem('pq-ibar') === 'x'; } catch (e) {}
+  if (standalone() || off || (!bip && !isIOS())) { $('#ibar').hidden = true; return; }
+  $('#ibar-t').textContent = bip ? 'Install Piano Quest as an app for quick access and offline play.' : 'Install Piano Quest: tap the Share button, then Add to Home Screen.';
+  $('#ibar-go').hidden = !bip; $('#ibar').hidden = false;
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); bip = e; showIbar(); });
+$('#ibar-go').addEventListener('click', async () => { if (!bip) return; bip.prompt(); try { await bip.userChoice; } catch (e) {} bip = null; showIbar(); });
+$('#ibar-x').addEventListener('click', () => { try { localStorage.setItem('pq-ibar', 'x'); } catch (e) {} $('#ibar').hidden = true; });
+showIbar();
+
+/* ---------- feel: haptics, ink, springs, reveals, swipe (ported from the RNG app, in Piano Quest's own style) ---------- */
+const HAPK = 'pq-haptics-v1', SEL = 'button,summary,nav a', useSw = !navigator.vibrate && matchMedia('(pointer: coarse)').matches;
+let hapOn = true; try { hapOn = localStorage.getItem(HAPK) !== '0'; } catch (e) {}
+let lastVib = 0;
+function vib(p) { if (!hapOn || !navigator.vibrate) return; const n = Date.now(); if (n - lastVib < 60 && !Array.isArray(p)) return; lastVib = n; try { navigator.vibrate(p || 8); } catch (e) {} }
+// game events: Android vibrates in patterns; iPhone has no vibration API (its tick comes from the switch under the finger)
+const buzz = {ok: () => vib(14), bad: () => vib([18, 60, 18]), win: () => vib([12, 40, 12, 40, 30])};
+if (!useSw) document.addEventListener('click', e => { if (!e.isTrusted) return; const t = e.target.closest && e.target.closest(SEL); if (t && !t.disabled && t.id !== 'hap-tog') vib(); }, true);
+if (useSw) {
+  // iPhone: every button carries a nearly invisible real switch; a finger toggling it plays the system haptic, and the click bubbles to the button
+  const st = document.createElement('style');
+  st.textContent = 'input[type=checkbox].hapSw{position:absolute!important;left:0!important;top:0!important;width:100%!important;height:100%!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;opacity:.02;z-index:3;cursor:pointer;touch-action:pan-x pan-y;-webkit-tap-highlight-color:transparent}html:not(.hapsw) .hapSw,button:disabled>.hapSw{display:none}html.hapsw button,html.hapsw summary,html.hapsw nav a{isolation:isolate}';
+  document.head.appendChild(st);
+  const hasSw = el => { for (let c = el.lastElementChild; c; c = c.previousElementSibling) if (c.classList.contains('hapSw')) return true; return false; };
+  const addAll = list => { const need = [...new Set(list)].filter(el => !hasSw(el)), stat = need.map(el => getComputedStyle(el).position === 'static');
+    need.forEach((el, k) => { if (stat[k]) el.style.position = 'relative'; const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.className = 'hapSw'; i.tabIndex = -1; i.setAttribute('aria-hidden', 'true'); el.appendChild(i); }); };
+  const collect = (n, out) => { if (n.nodeType !== 1 || n.classList.contains('hapSw')) return; if (n.matches(SEL)) out.push(n); n.querySelectorAll(SEL).forEach(x => out.push(x)); };
+  const first = []; collect(document.body, first); addAll(first);
+  new MutationObserver(ms => { const out = []; ms.forEach(m => { m.addedNodes.forEach(n => collect(n, out)); if (m.target.nodeType === 1 && m.target.matches(SEL)) out.push(m.target); }); if (out.length) addAll(out); }).observe(document.body, {childList: true, subtree: true});
+  document.addEventListener('click', e => { const i = e.target; if (!i.classList || !i.classList.contains('hapSw')) return; const sm = i.parentNode; if (sm && sm.tagName === 'SUMMARY' && sm.parentNode && sm.parentNode.tagName === 'DETAILS') sm.parentNode.open = !sm.parentNode.open;
+    if (sm && sm.tagName === 'A') location.hash = new URL(sm.href).hash; /* the switch takes the tap, so the tab link would not follow itself */ });
+  // a scroll that starts on a button must not press it
+  let tX = 0, tY = 0, moved = false, tEnd = 0;
+  addEventListener('touchstart', e => { const t = e.touches[0]; if (!t) return; tX = t.clientX; tY = t.clientY; moved = false; }, {passive: true, capture: true});
+  addEventListener('touchmove', e => { const t = e.touches[0]; if (t && Math.abs(t.clientX - tX) + Math.abs(t.clientY - tY) > 10) moved = true; }, {passive: true, capture: true});
+  addEventListener('touchend', () => { tEnd = Date.now(); }, {passive: true, capture: true});
+  addEventListener('scroll', () => { moved = true; }, {passive: true, capture: true});
+  addEventListener('click', e => { const i = e.target; if (!i.classList || !i.classList.contains('hapSw')) return; if (moved && Date.now() - tEnd < 1000) { e.stopPropagation(); e.preventDefault(); } }, true);
+  ['change', 'input'].forEach(t => addEventListener(t, e => { if (e.target.classList && e.target.classList.contains('hapSw')) e.stopPropagation(); }, true));
+}
+function setHap(v) { hapOn = v; try { localStorage.setItem(HAPK, v ? '1' : '0'); } catch (e) {} document.documentElement.classList.toggle('hapsw', useSw && v); const b = $('#hap-tog'); b.setAttribute('aria-pressed', v); b.textContent = 'Haptic feedback: ' + (v ? 'on' : 'off'); }
+setHap(hapOn);
+$('#hap-tog').addEventListener('click', () => setHap(!hapOn));
+$('#hap-test').addEventListener('click', () => { if (navigator.vibrate) { buzz.win(); $('#hap-note').textContent = hapOn ? 'You should feel a short pattern. Nothing? Your phone may have vibration turned off.' : 'Haptics are off: turn them on first.'; } else $('#hap-note').textContent = useSw ? (hapOn ? 'You should have felt a tick when you pressed that. Nothing? Turn on System Haptics in Settings, Sounds & Haptics.' : 'Haptics are off: turn them on first.') : 'This device has no haptics.'; });
+const verTag = document.querySelector('meta[name="pq-version"]'); $('#app-ver').textContent = 'App version ' + (verTag ? verTag.content : '?');
+
+// ink: two soft circles grow from where a button was touched, then fade
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches, INKSKIP = '.k,.x,.box';
+function inkOut(b, w, i, d) { setTimeout(() => { const done = () => { i.remove(); if (!w.querySelector('i')) { w.remove(); if (!b.querySelector('.ink')) b.classList.remove('inked'); } }; if (!i.isConnected) return done(); const a = i.animate([{opacity: 1}, {opacity: 0}], {duration: 420, easing: 'ease-out', fill: 'forwards'}); a.onfinish = done; }, d); }
+document.addEventListener('pointerdown', e => {
+  if (RM || e.button > 0) return;
+  const b = e.target.closest && e.target.closest('button,nav a'); if (!b || b.disabled || b.matches(INKSKIP) || !b.animate) return;
+  const r = b.getBoundingClientRect(); if (!r.width || !r.height) return;
+  if (getComputedStyle(b).position === 'static') b.style.position = 'relative';
+  let w = b.querySelector(':scope>.ink'); if (!w) { w = document.createElement('span'); w.className = 'ink'; w.setAttribute('aria-hidden', 'true'); b.prepend(w); }
+  b.classList.add('inked');
+  const x = e.clientX - r.left, y = e.clientY - r.top, d = 2 * Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y)), t0 = Date.now(), list = [];
+  [0, 1].forEach(k => { const i = document.createElement('i'); i.style.cssText = `left:${x.toFixed(0)}px;top:${y.toFixed(0)}px;width:${d.toFixed(0)}px;height:${d.toFixed(0)}px`; w.appendChild(i); list.push(i);
+    i.animate([{transform: 'translate(-50%,-50%) scale(0)'}, {transform: 'translate(-50%,-50%) scale(1)'}], {duration: k ? 520 : 460, delay: k * 70, easing: 'cubic-bezier(.33,1,.68,1)', fill: 'both'}); });
+  const up = () => { document.removeEventListener('pointerup', up, true); document.removeEventListener('pointercancel', up, true); const left = Math.max(0, 420 - (Date.now() - t0)); list.forEach(i => inkOut(b, w, i, left)); };
+  document.addEventListener('pointerup', up, true); document.addEventListener('pointercancel', up, true);
+}, true);
+
+// reveals: a view's cards rise in, staggered, when you switch to it
+const EO = 'cubic-bezier(.16,1,.3,1)';
+function riseIn(els, dir) { if (RM) return; [...els].slice(0, 8).forEach((el, i) => { if (el.animate) el.animate([{opacity: 0, transform: `translate(${dir ? dir * 28 : 0}px,${dir ? 0 : 18}px)`}, {opacity: 1, transform: 'none'}], {duration: 600, delay: i * 50, easing: EO, fill: 'backwards'}); }); }
+$('nav').addEventListener('click', e => { const a = e.target.closest('a'); if (!a || a.hash !== '#' + curView) return; if (!e.target.classList.contains('hapSw')) e.preventDefault(); scrollTo({top: 0, behavior: RM ? 'auto' : 'smooth'}); });
+
+// swipe left or right on a view to move between tabs (not on the keyboard, sliders, the map or text)
+let sw0 = null;
+document.querySelector('main').addEventListener('touchstart', e => { const t = e.touches[0]; if (e.touches.length > 1 || !t || e.target.closest('.kb, input:not(.hapSw), select, textarea, #wmap, #vfilter, .metro, .rhy, .carts, .tracks')) { sw0 = null; return; } sw0 = {x: t.clientX, y: t.clientY, t: Date.now()}; }, {passive: true});
+document.querySelector('main').addEventListener('touchend', e => {
+  if (!sw0 || !$('#sheet').hidden || !$('#sess').hidden) { sw0 = null; return; }
+  const t = e.changedTouches[0], dx = t.clientX - sw0.x, dy = t.clientY - sw0.y, dt = Date.now() - sw0.t; sw0 = null;
+  if (Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy) || dt > 700) return;
+  const cur = VIEWS.indexOf(VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'map'), nx = cur + (dx < 0 ? 1 : -1);
+  if (nx < 0 || nx >= VIEWS.length) return;
+  vib(); location.hash = '#' + VIEWS[nx];
+}, {passive: true});
+
+// keep the screen awake during a guided session, while the metronome runs, or while the app listens to your piano
+let wake = null, wakeBusy = false;
+async function syncWake() {
+  if (!('wakeLock' in navigator) || wakeBusy) return;
+  const want = document.visibilityState === 'visible' && (!$('#sess').hidden || metro.on || LI.on || LI.test);
+  wakeBusy = true;
+  try { if (want && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } else if (!want && wake) { const w = wake; wake = null; await w.release(); } } catch (e) { wake = null; }
+  wakeBusy = false;
+}
+setInterval(syncWake, 2000); document.addEventListener('visibilitychange', syncWake);
+document.addEventListener('click', () => setTimeout(syncWake, 60));
+
+/* ---------- views ---------- */
+function renderAll() { renderHUD(); drawMap(); renderDetail(); renderPractice(); renderGame(); renderVault(); renderTrophies(); renderWeek(); renderReview(); renderTbar(); renderMetros(); if (!$('#sess').hidden) renderSession(); }
+const VIEWS = ['map', 'practice', 'games', 'vault', 'trophies'], scrollMem = {};
+let curView = null;
+try { history.scrollRestoration = 'manual'; } catch (e) {}
+addEventListener('scroll', () => { if (curView) scrollMem[curView] = scrollY; }, {passive: true});
+function route() {
+  const h = location.hash.slice(1), v = VIEWS.includes(h) ? h : 'map', prev = curView;
+  if (prev && prev !== v) scrollMem[prev] = scrollMem[prev] ?? scrollY;
+  VIEWS.forEach(x => { $('#v-' + x).hidden = x !== v; const a = document.querySelector(`nav a[href="#${x}"]`); if (x === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (v === 'map') drawMap();
+  if (v === 'games') renderKb();
+  if (v === 'practice') renderPractice();
+  if (v !== 'games' && LI.on && !LI.test) listenOff();
+  if (v !== 'trophies' && LI.test) stopTest();
+  curView = v;
+  if (prev !== v) {
+    // each tab opens where you left it (the top the first time)
+    const y = scrollMem[v] || 0; scrollTo(0, y); requestAnimationFrame(() => { if (curView === v && Math.abs(scrollY - y) > 2) scrollTo(0, y); });
+    if (prev) { const sec = $('#v-' + v); riseIn(sec.querySelectorAll(':scope > .card, :scope > .duo > *, :scope > .tbar'), Math.sign(VIEWS.indexOf(v) - VIEWS.indexOf(prev))); }
+  }
+}
+addEventListener('hashchange', route);
+function start(data) {
+  if (data && data.v) state = norm(JSON.parse(JSON.stringify(data)));
+  else { try { const raw = localStorage.getItem(KEY); if (raw) state = norm(JSON.parse(raw)); } catch (e) {} }
+  applyFreezes(); ensureWeek();
+  renderAll(); route(); connect();
+}
+start({});
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  const swc = navigator.serviceWorker; let had = !!swc.controller;
+  swc.register('sw.js').then(r => { const u = () => r.update().catch(() => {}); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') u(); }); setInterval(u, 36e5); }).catch(() => {});
+  swc.addEventListener('controllerchange', () => { if (!had) { had = true; return; } if (document.getElementById('swNew')) return; const b = document.createElement('button'); b.type = 'button'; b.id = 'swNew'; b.textContent = 'New version ready · tap to reload'; b.onclick = () => location.reload(); document.body.appendChild(b); });
+}
+}
+</script>
+</body>
+</html>
