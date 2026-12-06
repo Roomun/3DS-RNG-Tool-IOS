@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Piano Quest">
 <meta name="description" content="A game that teaches jazz chords and video game music on piano.">
-<meta name="pq-version" content="v5">
+<meta name="pq-version" content="v6">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -217,7 +217,7 @@ h2{font-size:clamp(26px,4vw,34px);margin:0 0 6px}
   <div class="card">
     <div class="gtop">
       <div class="seg gpick" role="group" aria-label="Game"><button id="gk" aria-pressed="true">Key Finder</button><button id="gc" aria-pressed="false">Chord Builder</button><button id="ge" aria-pressed="false">Ear Trainer</button><button id="gp" aria-pressed="false">Play-along</button></div>
-      <div class="seg" role="group" aria-label="Piano input"><button id="lis" aria-pressed="false">Listen to my piano</button></div>
+      <div class="seg lisg" role="group" aria-label="Piano input"><button id="lis" aria-pressed="false">Listen to my piano</button><span class="miclvl" id="miclvl" hidden aria-hidden="true"><i></i></span></div>
       <div class="seg" id="opts" role="group" aria-label="Options"></div>
     </div>
     <div class="prompt"><div class="ask" id="ask">Key Finder</div><p class="hint" id="hint" aria-live="polite"></p></div>
@@ -1009,7 +1009,7 @@ function paintKb() {
   kb.classList.toggle('names', game === 'chords' || game === 'play' || (game === 'ear' && ear.answered) || (game === 'keys' && showNames && !kf.on));
   kb.querySelectorAll('.k').forEach(b => { const m = +b.dataset.m; b.classList.toggle('sel', (game === 'chords' && cb.sel.has(m)) || (game === 'play' && pa.i < PA[pa.song].notes.length && paTarget(m))); b.classList.toggle('ans', (game === 'chords' && cb.revealed && !!cb.target && cb.target.pcs.includes(m % 12)) || (game === 'ear' && ear.answered && !!ear.t && ear.t.pcs.includes(m % 12))); });
 }
-function flash(m, cls, ms) { const b = kb.querySelector(`[data-m="${m}"]`); if (!b) return; b.classList.add(cls); setTimeout(() => b.classList.remove(cls), ms); }
+function flash(m, cls, ms) { let b = kb.querySelector(`[data-m="${m}"]`); if (!b) { const pc = ((m % 12) + 12) % 12; b = [...kb.querySelectorAll('.k')].find(k => +k.dataset.m % 12 === pc); } if (!b) return; b.classList.add(cls); setTimeout(() => b.classList.remove(cls), ms); }
 function renderGame() {
   $('#gk').setAttribute('aria-pressed', game === 'keys'); $('#gc').setAttribute('aria-pressed', game === 'chords'); $('#ge').setAttribute('aria-pressed', game === 'ear'); $('#gp').setAttribute('aria-pressed', game === 'play');
   const opts = $('#opts'), btns = $('#gbtns'), ask = $('#ask'), hint = $('#hint'), sc = $('#gscore');
@@ -1716,7 +1716,7 @@ function yin(b, sr) {
   const minT = Math.max(2, Math.floor(sr / 1500)), maxT = Math.min(half - 2, Math.floor(sr / 55));
   let tau = -1;
   for (let t = minT; t < maxT; t++) { if (d[t] < .15) { while (t + 1 < maxT && d[t + 1] < d[t]) t++; tau = t; break; } }
-  if (tau < 0) return null;
+  if (tau < 0) { let best = minT; for (let t = minT; t < maxT; t++) if (d[t] < d[best]) best = t; if (d[best] < .3) tau = best; else return null; }
   const x0 = d[tau - 1], x1 = d[tau], x2 = d[tau + 1], den = x0 + x2 - 2 * x1;
   return sr / (tau + (den ? (x0 - x2) / (2 * den) : 0));
 }
@@ -1725,6 +1725,9 @@ function polyNotes(fd, sr, fft) {
   const bin = sr / fft, lo = Math.max(2, Math.floor(70 / bin)), hi = Math.min(fd.length - 2, Math.ceil(2300 / bin));
   let max = -Infinity; for (let k = lo; k <= hi; k++) if (fd[k] > max) max = fd[k];
   if (max < -80) return [];
+  // room noise is flat; notes stand well above the typical level
+  const sl = Array.from(fd.subarray(lo, hi + 1)).sort((x, y) => x - y), med = sl[sl.length >> 1];
+  if (max - med < 20) return [];
   const thr = max - 22, pk = [];
   for (let k = lo; k <= hi; k++) { const v = fd[k]; if (v > thr && v > fd[k - 1] && v >= fd[k + 1]) { const a = fd[k - 1], c = fd[k + 1], den = a - 2 * v + c; pk.push({f: (k + (den ? .5 * (a - c) / den : 0)) * bin, a: Math.pow(10, v / 20)}); } }
   const top = pk.sort((x, y) => y.a - x.a).slice(0, 14).sort((x, y) => x.f - y.f), keep = [];
@@ -1750,18 +1753,34 @@ function midiMsg(e) {
   else if (cmd === 0x80 || (cmd === 0x90 && vel === 0)) { LI.held.delete(note); if (LI.on || LI.test) showHear([...LI.held]); }
 }
 async function micOn() {
-  const a = ctx(); if (!a) return false;
+  ctx();
   if (LI.stream) return true;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('This browser cannot use the microphone. Try Safari or Chrome.'); return false; }
   micLive = true; audioMode();
   try { LI.stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false}}); }
   catch (e) { micLive = false; audioMode(); toast('The microphone is blocked. Allow it for this site in your browser settings, then try again.'); return false; }
+  // On iPhone, opening the microphone switches the phone's audio mode, which can pause a sound engine made earlier.
+  // So the listening gets its own engine, made now, at the microphone's own sample rate.
+  try { const AC = window.AudioContext || window.webkitAudioContext; LI.ac = new AC(); } catch (e) { LI.ac = ac; }
+  try { await LI.ac.resume(); } catch (e) {}
+  const a = LI.ac;
   LI.node = a.createMediaStreamSource(LI.stream); LI.an = a.createAnalyser(); LI.an.fftSize = 8192; LI.an.smoothingTimeConstant = 0; LI.node.connect(LI.an);
+  // Safari only runs nodes that lead to the speaker: route the analyser into a silent gain so it keeps getting sound
+  LI.mute = a.createGain(); LI.mute.gain.value = 0; LI.an.connect(LI.mute); LI.mute.connect(a.destination);
   LI.td = new Float32Array(LI.an.fftSize); LI.fd = new Float32Array(LI.an.frequencyBinCount);
+  LI.floor = .002; LI.dead = 0; LI.asleep = 0; LI.warned = false;
+  if (ac && ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {});
   clearInterval(LI.id); LI.id = setInterval(frame, 40);
   return true;
 }
-function micOff() { clearInterval(LI.id); LI.id = null; try { if (LI.stream) LI.stream.getTracks().forEach(t => t.stop()); } catch (e) {} LI.stream = null; LI.node = null; LI.an = null; micLive = false; audioMode(); }
+function micOff() {
+  clearInterval(LI.id); LI.id = null;
+  try { if (LI.stream) LI.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+  try { if (LI.ac && LI.ac !== ac) LI.ac.close(); } catch (e) {}
+  LI.stream = null; LI.node = null; LI.an = null; LI.ac = null; LI.mute = null; micLive = false; audioMode(); micLevel(0, false);
+}
+// small live level bar beside Listen to my piano, so you can see the microphone hears the room
+function micLevel(rms, on) { const w = $('#miclvl'); if (!w) return; w.hidden = !on; if (on) w.firstElementChild.style.width = Math.min(100, Math.sqrt(rms) * 420) + '%'; }
 async function listenOnNow() {
   ctx();
   const n = await midiOn();
@@ -1770,25 +1789,39 @@ async function listenOnNow() {
 }
 function listenOff() { LI.on = false; if (!LI.test) micOff(); LI.src = 'none'; showHear([]); updListenUI(); if (!$('#v-games').hidden) renderGame(); }
 function frame() {
-  const an = LI.an; if (!an || !ac) return;
+  const an = LI.an, A = LI.ac; if (!an || !A) return;
+  // keep the listening engine awake (iPhone pauses it after calls, Siri or an audio mode switch)
+  if (A.state !== 'running') { LI.asleep++; if (LI.asleep % 12 === 1) A.resume().catch(() => {}); if (LI.asleep > 60) micTrouble('asleep'); return; }
+  LI.asleep = 0;
   an.getFloatTimeDomainData(LI.td);
   const w = LI.td.subarray(LI.td.length - 2048);
   let rms = 0; for (let i = 0; i < w.length; i++) rms += w[i] * w[i]; rms = Math.sqrt(rms / w.length);
-  if (LI.test) $('#mic-lvl').style.width = Math.min(100, rms * 500) + '%';
-  const gate = .003 + (10 - state.sens) * .0035;
+  if (LI.test) $('#mic-lvl').style.width = Math.min(100, Math.sqrt(rms) * 420) + '%';
+  micLevel(rms, LI.on && LI.src === 'mic');
+  // nothing at all for 3 seconds: the microphone is not delivering sound
+  if (rms < 1e-6) { if (++LI.dead > 75) micTrouble('dead'); } else { LI.dead = 0; if (LI.warned) { LI.warned = false; updHearLine([]); } }
+  // the gate follows the room: a few times the background noise, set by the sensitivity slider
+  const k = 1.6 + (10 - state.sens) * .35, gate = Math.max(.0012 + (10 - state.sens) * .0005, LI.floor * k);
   if (performance.now() < quietUntil || rms < gate) {
+    if (rms < LI.floor) LI.floor = LI.floor * .7 + rms * .3; else LI.floor = Math.min(.05, LI.floor * .995 + rms * .005);
     LI.silent++; LI.env = rms;
     if (LI.silent > 3) { LI.stable = {m: null, n: 0}; LI.last.m = null; LI.chordN = 0; showHear([]); }
     return;
   }
   if (rms > LI.env * 1.7 && rms > gate * 2) { LI.attack = true; LI.stable = {m: null, n: 0}; }
   LI.env = LI.env * .6 + rms * .4; LI.silent = 0;
-  const f = yin(w, ac.sampleRate), m = f ? toMidi(f) : null;
+  const f = yin(w, A.sampleRate), m = f ? toMidi(f) : null;
   an.getFloatFrequencyData(LI.fd);
-  const poly = polyNotes(LI.fd, ac.sampleRate, an.fftSize);
+  const poly = polyNotes(LI.fd, A.sampleRate, an.fftSize);
   if (m != null && m >= 36 && m <= 96) { if (LI.stable.m === m) LI.stable.n++; else LI.stable = {m, n: 1}; }
-  if (LI.stable.n >= 4) { const t = performance.now(); if (LI.stable.m !== LI.last.m || (LI.attack && t - LI.last.t > 200)) { LI.last = {m: LI.stable.m, t}; LI.attack = false; heardNote(LI.stable.m); } }
+  if (LI.stable.n >= 3) { const t = performance.now(); if (LI.stable.m !== LI.last.m || (LI.attack && t - LI.last.t > 200)) { LI.last = {m: LI.stable.m, t}; LI.attack = false; heardNote(LI.stable.m); } }
   heardNotes(poly.length ? poly : (m != null ? [m] : []));
+}
+function micTrouble(kind) {
+  if (LI.warned) return; LI.warned = true;
+  const msg = kind === 'asleep' ? 'The microphone paused. Turn Listen to my piano off and on again.' : 'No sound is reaching Piano Quest. Turn Listen to my piano off and on again. If that does not help, check that Safari may use the microphone (Settings, Apps, Safari, Microphone).';
+  const el = $('#hear'); if (el && LI.on) { el.classList.add('on'); el.textContent = msg; }
+  if (LI.test) $('#mic-poly').textContent = msg;
 }
 function showHear(notes) {
   kb.querySelectorAll('.hear-on').forEach(b => b.classList.remove('hear-on'));
@@ -1797,6 +1830,7 @@ function showHear(notes) {
     notes.forEach(n => { let b = keys[ms.indexOf(n)]; if (!b) { const i = ms.findIndex(x => x % 12 === ((n % 12) + 12) % 12); b = keys[i]; } if (b) b.classList.add('hear-on'); });
   }
   const now = performance.now();
+  if (LI.warned) return;
   if (now - LI.hint > 150 || !notes.length) { LI.hint = now; updHearLine(notes); }
 }
 function updHearLine(notes) {
@@ -2147,6 +2181,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 .gpick button{border:0;box-shadow:none;background:transparent;color:var(--soft);min-height:44px;border-radius:14px;padding:4px 6px}
 .gpick button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 2px 0 var(--lip),0 3px 10px light-dark(rgba(10,40,80,.1),rgba(0,0,0,.3))}
 .gtop{gap:8px}
+.lisg{align-items:center}
+.miclvl{display:inline-block;width:64px;height:12px;border-radius:99px;background:var(--line);overflow:hidden}
+.miclvl i{display:block;height:100%;width:0;border-radius:inherit;background:var(--green);transition:width .08s}
 /* map stop bubble: Liquid Glass over the map */
 #wmap .nb{transform-box:fill-box;transform-origin:center}
 #wmap .nb.tap{animation:nodeTap .5s var(--spring)}

@@ -1,4 +1,4 @@
-const CACHE = 'piano-quest-v5';
+const CACHE = 'piano-quest-v6';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 // Shares its origin with other apps (the RNG tool on roomun.github.io): only delete Piano Quest's own old caches.
