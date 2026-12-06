@@ -14,6 +14,7 @@ Storage keys: eggrng-v1, eggrng-profiles-v1, rng-layout-v1, rng-settings-v1, rng
 
 ## Working rules the owner wants
 - Short, mobile-friendly replies; be honest about what is untested (nothing has been tested on a real iPhone or against a real 3DS).
+- Owner (2026-12-06): push straight to the default branch `claude/handover-review-liaben`, no side branch or pull request; the site updates from it by itself. Still run the checks and tests first.
 - No timer feature, no manual Gen 6 timeline.
 - Before shipping: `node tools/check_scripts.js` (syntax of every inline script, v81) or `node --check` on each extracted script, then the headless Playwright smoke tests `node tools/smoke27.js` … `smoke44.js`, also with `IOS=1` (smoke40 = service worker over local http, run after `tools/build_offline.sh`). (The older tools/smoke10-26.py need Python Playwright and old artifact paths; not run since v46.)
 - Gen 6 engine checked against the original C# engine compiled with .NET 8 (tools/gen6ref, v69): eggs, every horde table, all 246 stationary/gift entries, DexNav and Gen 6 wild match frame by frame (852 cases, 108,756 Pokémon). That found and fixed 14 stationary entries with incomplete data (fixed IVs of trades/Beldum/Lapras/Lucario, Lapras/Lucario as gifts with delays 18/20, Lucario lock/gender, Cosplay Pikachu IV3) and the no-Sync rule for non-syncable gifts (`it.nosync`). Rerun after engine or data changes.
