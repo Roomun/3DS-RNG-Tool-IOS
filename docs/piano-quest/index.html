@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Piano Quest">
 <meta name="description" content="A game that teaches jazz chords and video game music on piano.">
-<meta name="pq-version" content="v6">
+<meta name="pq-version" content="v7">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -328,6 +328,8 @@ h2{font-size:clamp(26px,4vw,34px);margin:0 0 6px}
     <p class="sub" id="bk-msg" aria-live="polite"></p>
     <div class="row" style="margin-top:8px"><button class="btn" id="hap-tog" aria-pressed="true">Haptic feedback: on</button><button class="btn" id="hap-test">Test haptics</button></div>
     <p class="sub" id="hap-note">A light tick when you press buttons. On iPhone this needs System Haptics on (Settings, Sounds &amp; Haptics).</p>
+    <div class="row" style="margin-top:8px"><button class="btn" id="snd-test">Test sound</button></div>
+    <p class="sub" id="snd-note">Hear nothing when you tap Play it or the metronome? Tap Test sound.</p>
     <p class="sub" id="app-ver"></p>
     <div class="stats" id="tstats" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"></div>
     <div class="confirm"><button class="btn" id="reset">Reset all progress</button><span id="ask-reset" hidden>This wipes your XP, quests and trophies. <button class="btn gold" id="yes">Yes, reset</button> <button class="btn" id="no">Cancel</button></span></div>
@@ -486,7 +488,7 @@ const SH = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const FL = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 const WORLDS = ['Chord foundations','Seventh chords','The jazz sound'];
 const WEEKS = [
- {n:1,t:'Find your way around',song:'Ocarina of Time songs',q:[['Learn','The keyboard map: C sits left of every 2 black keys, F left of every 3'],['Exercise','Play every C, then every F, from bottom to top'],['Exercise','Five-finger pattern C-D-E-F-G, each hand, 10 times'],['Tune','Ode to Joy, right hand: E E F G G F E D C C D E E D D'],['Game tune','Your ocarina songs, on the five matching white keys']]},
+ {n:1,t:'Find your way around',song:'Quest-complete jingle',q:[['Learn','The keyboard map: C sits left of every 2 black keys, F left of every 3'],['Exercise','Play every C, then every F, from bottom to top'],['Exercise','Five-finger pattern C-D-E-F-G, each hand, 10 times'],['Tune','Ode to Joy, right hand: E E F G G F E D C C D E E D D'],['Game tune','A quest-complete jingle in your home position']]},
  {n:2,t:'Major triads',song:'Victory fanfare (Final Fantasy)',q:[['Learn','Major triad: root, up 4 half steps, up 3 more'],['Exercise','Major triads in all 12 keys, around the circle of fourths'],['Learn','Treble clef notes from middle C up to G'],['Tune','Ode to Joy from sheet music at 60 BPM, LH holding C and G'],['Game tune','Final Fantasy victory fanfare opening in C: A♭–B♭–C']]},
  {n:3,t:'Minor triads and inversions',song:'Tetris theme',q:[['Learn','Minor triad: root, up 3 half steps, up 4 more'],['Exercise','Major then minor in every key: C, Cm, F, Fm and on'],['Exercise','C major through its three inversions, up and back'],['Tune','When the Saints: RH melody, LH chord roots'],['Game tune','Tetris theme (Korobeiniki): LH Am and E under the melody']]},
  {n:4,t:'Chord symbols in time',song:'Course clear (Super Mario Bros.)',q:[['Learn','I–vi–ii–V: C–Am–Dm–G with the nearest inversions'],['Exercise','LH roots and RH triads at 60, then 80 BPM'],['Exercise','The same in F: F–Dm–Gm–C'],['Tune','Ode to Joy: melody over LH triads'],['Game tune','Super Mario Bros. course clear fanfare: arpeggios on C, A♭, B♭, C']]},
@@ -497,7 +499,7 @@ const WEEKS = [
  {n:9,t:'Rootless voicings',song:'Dire, Dire Docks',q:[['Learn','Rootless Dm9, G13 and Cmaj9'],['Exercise','LH root and RH rootless voicing, in C and F'],['Exercise','Pedal: change just after each chord'],['Game tune','Dire, Dire Docks (Super Mario 64)']]},
  {n:10,t:'The 12-bar blues',song:'K.K. Blues',q:[['Learn','12-bar blues in F: F7, B♭7, C7'],['Exercise','LH shells with swing comping, metronome on 2 and 4'],['Exercise','Improvise with the F blues scale'],['Game tune','K.K. Blues (Animal Crossing)']]},
  {n:11,t:'Minor ii–V–i',song:'Prelude (Final Fantasy)',q:[['Learn','Am7♭5–D7♭9–Gm7'],['Exercise','Autumn Leaves: the first 8 bars of chords'],['Tune','Learn the Autumn Leaves melody'],['Game tune','Final Fantasy Prelude arpeggios with pedal']]},
- {n:12,t:'Put it all together',song:'Zelda overworld theme',q:[['Learn','The rest of Autumn Leaves'],['Exercise','Play it three ways: shells, rootless comping, melody over rootless'],['Exercise','Jazz up an ocarina song with seventh chords'],['Game tune','Zelda overworld theme, fanfare style']]}
+ {n:12,t:'Put it all together',song:'Zelda overworld theme',q:[['Learn','The rest of Autumn Leaves'],['Exercise','Play it three ways: shells, rootless comping, melody over rootless'],['Exercise','Jazz up a game tune you know with seventh chords'],['Game tune','Zelda overworld theme, fanfare style']]}
 ];
 const BOSSES = [
  {name:'Major Minor',line:'A two-faced triad troll. Clean triads in every key wear it down.',hp:['Any major or minor triad, any key, in under 3 seconds','C–Am–Dm–G, LH roots and RH triads at 80 BPM, no stops','Ode to Joy hands together, melody over LH triads','Super Mario Bros. course clear fanfare, hands together']},
@@ -514,7 +516,7 @@ const VAULT = [
  ['Mario','Starman theme','Super Mario Bros.','Theme',8,'A looping, syncopated off-beat rhythm'],
  ['Mario','Overworld theme','Super Mario World','Theme',8,'A swung, bouncy groove'],
  ['Mario','Inside the Castle Walls','Super Mario 64','Theme',9,'Slow, warm chords with pedal'],
- ['Zelda','Song of Healing',"Majora's Mask",'Jingle',1,'An ocarina song you can move straight onto the piano keys'],
+ ['Zelda','Song of Healing',"Majora's Mask",'Jingle',1,'A slow, simple melody: a good first tune to work out by ear'],
  ['Zelda','Item get fanfare','Ocarina of Time','Fanfare',2,'A short, bright fanfare in time'],
  ['Zelda','Secret discovered jingle','The Legend of Zelda series','Jingle',3,'A rising run that lands on a bright ending'],
  ['Zelda','Kakariko Village','Ocarina of Time','Theme',6,'A gentle melody over flowing LH chords'],
@@ -606,22 +608,36 @@ async function push() {
 function connect() { setSync('Saved on this device. Download a backup now and then so you never lose your progress.'); }
 
 /* ---------- sound ---------- */
-let ac = null, micLive = false;
-// iPhone: 'playback' lets the notes sound with the silent switch on; while the microphone listens, WebKit picks the mode itself
-function audioMode() { try { const s = navigator.audioSession, t = micLive ? 'auto' : 'playback'; if (s && s.type !== t) s.type = t; } catch (e) {} }
+let ac = null, micLive = false, acStale = false, acMade = 0;
+// iPhone audio mode: 'playback' plays with the silent switch on and through the loudspeaker; while the microphone
+// listens it must be 'play-and-record', and set back afterwards, or iOS keeps playing quietly through the earpiece
+function audioMode() { try { const s = navigator.audioSession, t = micLive ? 'play-and-record' : 'playback'; if (s && s.type !== t) s.type = t; } catch (e) {} }
+function newCtx() {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+  try { return new AC({latencyHint: 'interactive'}); } catch (e) { try { return new AC(); } catch (e2) { return null; } }
+}
 function ctx() {
-  if (!ac) { audioMode(); try { ac = new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'interactive'}); } catch (e) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e2) { ac = null; } } }
+  if (!ac || ac.state === 'closed') { audioMode(); ac = newCtx(); acMade++; acStale = false; }
   // iOS leaves the context 'suspended' or 'interrupted' after a call, Siri or switching apps
-  if (ac && ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {});
+  if (ac && ac.state !== 'running') { const a = ac; a.resume().catch(() => {}); setTimeout(() => { if (ac === a && a.state !== 'running') acStale = true; }, 500); }
   return ac;
 }
-// wake the sound up on the first touch, so the first key you press is not late
-function unlockAudio() {
-  const a = ctx(); if (!a) return;
-  try { const b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(0); } catch (e) {}
-  if (a.state === 'running') ['pointerdown', 'touchend', 'keydown'].forEach(t => removeEventListener(t, unlockAudio, true));
+// On iPhone (above all as a Home Screen app) a sound engine can come back from the background, or from the
+// microphone, unable to make sound even when it says it is running. So after any of those, the next tap
+// replaces it with a fresh one, made inside the tap, which iOS requires.
+function freshAudio() {
+  if (micLive) return;
+  if (ac && (acStale || ac.state !== 'running')) { const old = ac; ac = null; try { old.close(); } catch (e) {} }
+  const was = ac, a = ctx(); if (!a) return;
+  // a running metronome carries on in the new engine's time
+  if (was !== a && typeof metro !== 'undefined' && metro.on) metro.next = a.currentTime + .08;
+  try { const b = a.createBuffer(1, 1, 22050), src = a.createBufferSource(); src.buffer = b; src.connect(a.destination); src.start(0); } catch (e) {}
+  // older iPhones only honour the playback mode once a media element has played: a silent blip does it
+  if (!freshAudio.blip) { freshAudio.blip = true; try { const el = new Audio('data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQgAAAAAAAAAAAAAAA=='); el.volume = 0; const pr = el.play(); if (pr) pr.catch(() => {}); } catch (e) {} }
 }
-['pointerdown', 'touchend', 'keydown'].forEach(t => addEventListener(t, unlockAudio, true));
+['touchend', 'click', 'keydown'].forEach(t => addEventListener(t, freshAudio, true));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') acStale = true; });
+addEventListener('pagehide', () => { acStale = true; });
 let quietUntil = 0;
 function tone(m, at = 0, dur = 1.4, vol = .2) {
   const a = ac; if (!a) return;
@@ -1256,11 +1272,11 @@ const ODE = 'E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4 D4 D4', ODED = '1 1 1 1 1 1 
 const BLUES = ['F7','B♭7','F7','F7','B♭7','B♭7','F7','F7','C7','B♭7','F7','C7'], BV = {'F7': 'F3 A3 Eb4', 'B♭7': 'Bb2 D3 Ab3', 'C7': 'C3 E3 Bb3'};
 const AL = ['Cm7','F7','B♭maj7','E♭maj7','Am7♭5','D7','Gm','Gm'], ALV = {'Cm7': 'C3 Bb3 Eb4', 'F7': 'F3 A3 Eb4', 'B♭maj7': 'Bb2 A3 D4', 'E♭maj7': 'Eb3 G3 D4', 'Am7♭5': 'A2 G3 C4', 'D7': 'D3 F#3 C4', 'Gm': 'G2 Bb3 D4'};
 const G = {
- 'w1-0': {how: 'Black keys come in groups of 2 and 3, and that pattern repeats all the way up. Every white key is named from those groups.', steps: ['Find a group of 2 black keys. The white key just left of it is C.', 'Find a group of 3 black keys. The white key just left of it is F.', 'From any C, walk up the white keys saying C D E F G A B, then C again.'], tip: 'Middle C is the C nearest the middle of your keyboard: home base for most of this program.', vis: {t: 'kb', notes: 'C3 F3 C4 F4 C5', arp: true, cap: 'Every C sits left of 2 black keys, every F left of 3'}, act: 'keys'},
- 'w1-1': {how: 'Finding every C and F quickly is how you stop counting keys. Your eyes start reading the black-key pattern instead.', steps: ['Start at the lowest C and play every C going up, saying “C” each time.', 'Do the same with every F.', 'Then find a C with your eyes closed, feeling for the pair of black keys.'], tip: 'Go slowly at first. Speed comes after a few days.', vis: {t: 'kb', notes: 'C3 C4 C5', arp: true, cap: 'Play every C from the bottom to the top'}, act: 'keys'},
- 'w1-2': {how: 'Each finger gets its own key: thumb on C, little finger on G. This hand position is the base of everything in Phase 1.', steps: ['RH: thumb (1) on middle C, then fingers 2, 3, 4 and 5 on D, E, F and G.', 'Play up C-D-E-F-G and back down, evenly, 10 times.', 'LH: little finger (5) on the C below middle C, thumb on G, and do the same.'], tip: 'Keep your fingers curved, as if holding a small ball, and play from the fingertips.', vis: {t: 'kb', notes: 'C4 D4 E4 F4 G4', lab: '1 2 3 4 5', arp: true, back: true, cap: 'Numbers are RH fingers: thumb = 1'}},
- 'w1-3': {how: 'Ode to Joy only uses the five keys of your C position, so every note has its own finger.', steps: ['Put your RH in C position, thumb on middle C.', 'Play the notes in the strip below; the small number is the finger.', 'Hold the second-to-last E a little longer, then finish on D D.'], tip: 'Say the letters out loud as you play. You will know it by heart in a day or two.', vis: {t: 'mel', notes: ODE, dur: ODED, fing: true, cap: 'Small numbers are fingers: thumb = 1'}},
- 'w1-4': {how: 'The Ocarina of Time ocarina plays the same five notes as these piano keys: D, F, A, B and high D. Every ocarina song you know works here.', steps: ['Find the five keys in the picture. Each one matches an ocarina button.', 'Play an ocarina song you know, pressing the matching key wherever you would press a button.', 'Work through every song you can play on your ocarina.'], tip: 'If something sounds off, try the pattern one key higher or lower and let your ear decide.', vis: {t: 'kb', notes: 'D4 F4 A4 B4 D5', lab: 'A C▼ C▶ C◀ C▲', arp: true, cap: 'Ocarina buttons: A, C-down, C-right, C-left, C-up'}},
+ 'w1-0': {how: 'You will learn to find any note just by looking at the black keys. They come in groups of 2 and 3, and that pattern repeats all the way up the piano.', steps: ['Look at your piano: the black keys go in a group of 2, then a group of 3, then 2, then 3, all the way up.', 'Pick any group of 2 black keys. The white key just to the left of it is C.', 'Pick any group of 3 black keys. The white key just to the left of it is F.', 'Find the C closest to the middle of your piano. That is middle C, your home base.', 'From middle C, play the white keys going right and say each name: C D E F G A B, then C again.'], goal: 'you can point at any C or F without counting keys.', tip: 'The picture below shows it: every C sits left of 2 black keys, every F left of 3. Tap Play it to hear each one.', vis: {t: 'kb', notes: 'C3 F3 C4 F4 C5', arp: true, cap: 'Every C sits left of 2 black keys, every F left of 3'}, act: 'keys'},
+ 'w1-1': {how: 'A speed drill for your eyes: soon you will spot every C and F without thinking.', steps: ['Go to the far left of your piano and find the lowest C (left of the first group of 2 black keys).', 'Play it with your right-hand index finger and say “C”.', 'Jump right to the next C (left of the next group of 2) and play it. Keep going until you reach the top.', 'Now do the same with every F (left of each group of 3 black keys).', 'Extra: close your eyes, feel for a group of 2 black keys and play the C next to it.'], goal: 'you can play every C, and then every F, from bottom to top without stopping.', tip: 'Go slowly at first. Speed comes by itself after a few days.', vis: {t: 'kb', notes: 'C3 C4 C5', arp: true, cap: 'Every C, from the bottom to the top'}, act: 'keys'},
+ 'w1-2': {how: 'This is your home position for the first weeks: one finger per key, so you never have to look for a note.', steps: ['Right hand: put your thumb (finger 1) on middle C. Let fingers 2, 3, 4 and 5 rest on D, E, F and G.', 'Play C D E F G, one key at a time, then come back down G F E D C. Every note equally loud and equally long.', 'That is one round. Do 10 rounds.', 'Left hand: put your little finger (5) on the C below middle C, so your thumb (1) lands on G. Play C D E F G and back down, 10 rounds.', 'Tap Play it to hear the speed to aim for: slow and steady.'], goal: '10 even rounds with each hand, every finger staying on its own key.', tip: 'Curve your fingers as if holding a small ball, and play with your fingertips.', vis: {t: 'kb', notes: 'C4 D4 E4 F4 G4', lab: '1 2 3 4 5', arp: true, back: true, cap: 'Right hand. The numbers are fingers: thumb = 1'}, play: {mel: 'C4 D4 E4 F4 G4 F4 E4 D4 C4', dur: '1 1 1 1 1 1 1 1 2', bpm: 76}},
+ 'w1-3': {how: 'Ode to Joy (Beethoven) only uses your five home keys, C to G, so your hand never has to move.', steps: ['Put your right hand in home position: thumb on middle C, one finger on each of C D E F G.', 'Tap Play it and listen once while the notes light up.', 'Play the first part: E E F G, then G F E D.', 'Then the second part: C C D E, then E D D (make that first E a little longer).', 'The small numbers under the notes are your fingers: 3 3 4 5, 5 4 3 2, 1 1 2 3, 3 2 2.', 'Put it together slowly, then play along with Play it.'], goal: 'you can play the whole line without stopping.', tip: 'Say the letters out loud as you play. You will know it by heart in a day or two.', vis: {t: 'mel', notes: ODE, dur: ODED, fing: true, cap: 'Small numbers are fingers: thumb = 1'}, play: {mel: ODE, dur: ODED, bpm: 96}},
+ 'w1-4': {how: 'Game music is full of short jingles built from the notes of one chord. Here you make your own quest-complete jingle, using only your five home keys.', steps: ['Right hand in home position: thumb on middle C.', 'Play C, E and G with fingers 1, 3 and 5: short, short, long. Ta-ta-taaa!', 'Then run down G F E D C with fingers 5 4 3 2 1, and hold the last C.', 'Tap Play it to hear how it should sound, then play it yourself.', 'Make it yours: louder, faster, or try ending on G instead of C.'], goal: 'it sounds like you just cleared a level.', tip: 'Short notes light and bouncy, the long notes held for their full length.', vis: {t: 'mel', notes: 'C4 E4 G4 G4 F4 E4 D4 C4', dur: '.5 .5 1.5 .5 .5 .5 .5 2', fing: true, cap: 'Small numbers are fingers: thumb = 1'}, play: {mel: 'C4 E4 G4 G4 F4 E4 D4 C4', dur: '.5 .5 1.5 .5 .5 .5 .5 2', bpm: 120}},
  'w2-0': {how: 'Every major triad is built the same way: start on a root, count up 4 half steps, then 3 more. A half step is the very next key, black or white.', steps: ['Play C, the root.', 'Count 4 half steps up (C♯, D, D♯, E) and play E.', 'Count 3 more (F, F♯, G) and play G.', 'Play C, E and G together with fingers 1, 3 and 5.'], tip: 'The counting never changes, even in keys that use black keys.', vis: {t: 'kb', notes: 'C4 E4 G4', cap: 'C major: up 4 half steps, then up 3'}, act: 'triads'},
  'w2-1': {how: 'The circle of fourths takes you through all 12 keys, each a short hop from the last.', steps: ['Order: C, F, B♭, E♭, A♭, D♭, G♭, B, E, A, D, G.', 'Build each major triad with the 4 + 3 rule.', 'Say the three note names aloud as you play.', 'Aim for one full lap without stopping.'], tip: 'Check yourself in Chord Builder, Triads mode.', vis: {t: 'seq', ch: [['C', 'C4 E4 G4'], ['F', 'F4 A4 C5'], ['B♭', 'Bb3 D4 F4'], ['E♭', 'Eb4 G4 Bb4']], cap: 'The first four stops on the circle'}, act: 'triads'},
  'w2-2': {how: 'The treble clef shows what your right hand plays. Middle C sits on its own short line just below the staff.', steps: ['Middle C: on a short extra line below the staff.', 'D: just under the bottom line. E: on the bottom line.', 'F: in the first space. G: on the second line.', 'Play each note as you name it.'], tip: 'Lines from the bottom spell E G B D F; spaces spell F A C E.', vis: {t: 'staff', notes: 'C4 D4 E4 F4 G4'}},
@@ -1280,7 +1296,7 @@ const G = {
  'w5-1': {how: 'The same four types on new roots. The half-step counting stays identical.', steps: ['On F: Fmaj7 F A C E, F7 F A C E♭, Fm7 F A♭ C E♭, Fm7♭5 F A♭ C♭ E♭.', 'On G: Gmaj7 G B D F♯, G7 G B D F, Gm7 G B♭ D F, Gm7♭5 G B♭ D♭ F.', 'Play each set in order, then mix them up.'], vis: {t: 'seq', ch: [['Gmaj7', 'G3 B3 D4 F#4'], ['G7', 'G3 B3 D4 F4'], ['Gm7', 'G3 Bb3 D4 F4'], ['Gm7♭5', 'G3 Bb3 Db4 F4']], cap: 'The four types on G'}, act: 'sevenths'},
  'w5-2': {how: 'A maj7 chord is a major triad plus the note a half step below the root, one octave up.', steps: ['Build the major triad.', 'Add the note just below the next root up: for C, that is B.', 'Go around the circle: Cmaj7, Fmaj7, B♭maj7, E♭maj7 and on.'], vis: {t: 'seq', ch: [['Cmaj7', 'C4 E4 G4 B4'], ['Fmaj7', 'F3 A3 C4 E4'], ['B♭maj7', 'Bb3 D4 F4 A4'], ['E♭maj7', 'Eb4 G4 Bb4 D5']], cap: 'maj7 chords around the circle'}, act: 'sevenths'},
  'w5-3': {how: 'Your LH loops two chords while your RH makes up melodies on white keys. Every white key fits, so nothing is wrong.', steps: ['LH: Dm7 for two bars, then G7 for two bars. Repeat.', 'RH: play a short phrase on white keys, then rest.', 'Try copying the rhythm of a game tune you know.'], tip: 'Leave space. Three notes and a rest sound more musical than a constant stream.', vis: {t: 'seq', ch: [['Dm7', 'D3 F3 A3 C4'], ['G7', 'D3 F3 G3 B3']], cap: 'LH chords; the RH uses any white key'}},
- 'w5-4': {how: 'A waltz counts in 3: the LH plays the root on beat 1, then the chord on beats 2 and 3. Oom-pah-pah.', steps: ['LH on D minor: low D on beat 1, F and A together on beats 2 and 3.', 'Count “1 2 3, 1 2 3” out loud.', 'RH: play the Song of Storms melody you know from the ocarina, by ear, over the waltz.'], tip: 'Keep beats 2 and 3 short and light.', vis: {t: 'rhy', n: 3, hits: [0, 1, 2], lab: ['root', 'chord', 'chord'], cap: 'Oom-pah-pah: one bar of 3'}, play: {bpm: 150, bass: [['D3', 0, 1], ['F3 A3', 1, .8], ['F3 A3', 2, .8], ['D3', 3, 1], ['F3 A3', 4, .8], ['F3 A3', 5, .8]]}},
+ 'w5-4': {how: 'A waltz counts in 3: the LH plays the root on beat 1, then the chord on beats 2 and 3. Oom-pah-pah.', steps: ['LH on D minor: low D on beat 1, F and A together on beats 2 and 3.', 'Count “1 2 3, 1 2 3” out loud.', 'RH: work out the Song of Storms melody by ear and play it over the waltz.'], tip: 'Keep beats 2 and 3 short and light.', vis: {t: 'rhy', n: 3, hits: [0, 1, 2], lab: ['root', 'chord', 'chord'], cap: 'Oom-pah-pah: one bar of 3'}, play: {bpm: 150, bass: [['D3', 0, 1], ['F3 A3', 1, .8], ['F3 A3', 2, .8], ['D3', 3, 1], ['F3 A3', 4, .8], ['F3 A3', 5, .8]]}},
  'w6-0': {how: 'ii–V–I is the most common progression in jazz. In C: Dm7 (ii), G7 (V), Cmaj7 (I). Tension, more tension, home.', steps: ['Play Dm7: D F A C.', 'Play G7: G B D F.', 'Play Cmaj7: C E G B.', 'Notice how Cmaj7 feels like arriving home.'], vis: {t: 'seq', ch: [['Dm7', 'D4 F4 A4 C5'], ['G7', 'G3 B3 D4 F4'], ['Cmaj7', 'C4 E4 G4 B4']], cap: 'ii – V – I in C'}},
  'w6-1': {how: 'The same progression in F and B♭, so your hands learn the pattern, not just the notes.', steps: ['F: Gm7 – C7 – Fmaj7.', 'B♭: Cm7 – F7 – B♭maj7.', 'LH plays the roots; RH plays the full seventh chords.', 'Four beats per chord at 60 BPM.'], vis: {t: 'seq', ch: [['Gm7', 'G3 Bb3 D4 F4'], ['C7', 'C4 E4 G4 Bb4'], ['Fmaj7', 'F3 A3 C4 E4']], cap: 'ii – V – I in F'}},
  'w6-2': {how: 'In jazz, beats 2 and 4 carry the swing. A metronome that clicks only on those beats trains your feel.', steps: ['Set the metronome to half your tempo: 40 for 80 BPM.', 'Hear each click as beat 2 or beat 4.', 'Count “1 (click) 3 (click)” and play your ii–V–I over it.'], tip: 'Snap your fingers on 2 and 4 while listening to any swing record.', vis: {t: 'rhy', n: 4, hits: [1, 3], lab: ['1', '2', '3', '4'], cap: 'The clicks land on beats 2 and 4'}, play: {bpm: 80, click: [1, 3, 5, 7], ev: [[0, 'D3 F3 A3 C4', 4], [4, 'G2 F3 B3', 4]]}},
@@ -1309,7 +1325,7 @@ const G = {
  'w11-3': {how: 'The Final Fantasy Prelude is one simple pattern: the 1st, 2nd, 3rd and 5th notes of the chord, rising across octaves and falling back.', steps: ['On C: C D E G, then the same an octave higher, and back down.', 'On A minor: A B C E, up and down.', 'Hold the pedal through each chord; change it on the next.'], tip: 'Keep it even and quiet, like a harp.', vis: {t: 'seq', ch: [['C', 'C4 D4 E4 G4'], ['Am', 'A3 B3 C4 E4']], cap: 'The pattern: 1 2 3 5, across octaves'}, play: {arps: ['C3 D3 E3 G3 C4 D4 E4 G4 C5 D5 E5 G5', 'A2 B2 C3 E3 A3 B3 C4 E4 A4 B4 C5 E5'], sp: .11}},
  'w12-0': {how: 'The second half of Autumn Leaves mostly reuses the same ii–V–Is in a new order.', steps: ['Read the chords of the second half from your lead sheet.', 'Spot each ii–V–I: Am7♭5–D7–Gm and Cm7–F7–B♭maj7.', 'Play them with shells, four beats each.', 'Add the melody once the chords are automatic.'], vis: {t: 'flow', steps: ['Read chords', 'Spot ii–V–Is', 'Shells', 'Melody']}},
  'w12-1': {how: 'Playing one tune three ways uses every voicing you have learned.', steps: ['Way 1: RH melody, LH shells.', 'Way 2: LH roots, RH rootless voicings. Comping only, no melody.', 'Way 3: RH melody, LH rootless voicings.'], vis: {t: 'flow', steps: ['Melody + shells', 'Rootless comping', 'Melody + rootless']}},
- 'w12-2': {how: 'Jazzing up a tune means swapping plain triads for seventh chords and adding ii–Vs.', steps: ['Work out the chords of an ocarina song by ear.', 'Swap each one: C to Cmaj7, Am to Am7, G to G7.', 'Before a C chord, try slipping in Dm7–G7.'], vis: {t: 'seq', ch: [['C', 'C4 E4 G4'], ['Cmaj7', 'C4 E4 G4 B4'], ['Am', 'A3 C4 E4'], ['Am7', 'A3 C4 E4 G4']], cap: 'Plain chord, then its jazz version'}},
+ 'w12-2': {how: 'Jazzing up a tune means swapping plain triads for seventh chords and adding ii–Vs.', steps: ['Pick a game tune you know and work out its chords by ear.', 'Swap each one: C to Cmaj7, Am to Am7, G to G7.', 'Before a C chord, try slipping in Dm7–G7.'], vis: {t: 'seq', ch: [['C', 'C4 E4 G4'], ['Cmaj7', 'C4 E4 G4 B4'], ['Am', 'A3 C4 E4'], ['Am7', 'A3 C4 E4 G4']], cap: 'Plain chord, then its jazz version'}},
  'w12-3': {how: 'Fanfare style means a big, brassy sound: LH in octaves, RH playing the melody on top of full chords, with triplet rhythms.', steps: ['LH: play each root as an octave, little finger and thumb.', 'RH: keep the melody note on top of the chord.', 'Use the triplet “da-da-da DAAA” for the pickups.'], tip: 'Play firmly and slightly detached, like a brass section.', vis: {t: 'kb', notes: 'C3 C4 E4 G4 C5', lab: 'LH LH E G C', cap: 'LH octave, then the RH chord with the melody note on top'}, play: {bpm: 100, ev: [[0, 'C3 C4 E4 G4', .3], [.33, 'C3 C4 E4 G4', .3], [.67, 'C3 C4 E4 G4', .3], [1, 'C2 C3 E4 G4 C5', 2.4]]}},
  'b1-0': {how: 'Speed shows the triads are automatic. Use Chord Builder as your stopwatch.', steps: ['Open Chord Builder in Triads mode.', 'Build each chord as soon as it appears.', 'Count “one-thousand, two-thousand, three” in your head and beat it.'], pass: 'Ten chords in a row, each built within 3 seconds.', vis: {t: 'seq', ch: [['C', 'C4 E4 G4'], ['Cm', 'C4 Eb4 G4'], ['A♭', 'Ab3 C4 Eb4'], ['F♯m', 'F#3 A3 C#4']], cap: 'Major and minor, any root'}, act: 'triads'},
  'b1-1': {ref: 'w4-1', pass: 'Four loops of C–Am–Dm–G at 80 BPM with no stops and no wrong chords.'},
@@ -1324,7 +1340,7 @@ const G = {
  'b3-2': {ref: 'w9-1', pass: 'Both keys at 80 BPM with no stops.'},
  'b3-3': {ref: 'w10-0', pass: 'Three times through the 12 bars without losing your place, RH improvising.'},
  'b3-4': {ref: 'w5-0', how: 'Use Chord Builder in Sevenths mode as your stopwatch.', steps: ['Open Chord Builder, Sevenths.', 'Build each chord as it appears, counting to five in your head.'], pass: 'Ten seventh chords in a row, each within 5 seconds.'},
- 'r0': {ref: 'w1-2', how: 'Wake your fingers up before any chords: slow, even five-finger patterns in each hand.'},
+ 'r0': {ref: 'w1-2', how: 'Wake your fingers up before you play anything else: your five-finger pattern, slowly, with each hand.'},
  'r1': {how: "Five minutes on this week's chord type in every key, in circle-of-fourths order.", steps: ['Start on C and go clockwise round the circle.', 'Build the chord on each root and say its notes aloud.', 'Check any you are unsure of in Chord Builder.'], tip: 'Add one new key a day if 12 is too many at first.', vis: {t: 'circle', cap: 'Circle of fourths: each root is a 4th above the last'}, act: 'triads'},
  'r2': {how: "Play this week's progression or voicing with the metronome, and never stop for a mistake.", steps: ['Set the metronome; 60 BPM is a good start.', 'Loop the progression four times.', 'Speed up 4 BPM only after three clean loops.'], vis: {t: 'rhy', n: 4, hits: [0, 1, 2, 3], lab: ['1', '2', '3', '4'], cap: 'Four steady beats per chord'}},
  'r3': {how: 'Learn tunes in layers so your hands never get overloaded.', steps: ['Melody alone, RH, slowly.', 'Chords alone, LH.', 'Both together at half speed.', 'Speed up a little each day.'], vis: {t: 'flow', steps: ['Melody', 'Chords', 'Both, slowly', 'Up to speed']}}
@@ -1403,7 +1419,7 @@ function openSheet(o) {
   $('#sh-how').textContent = g.how || '';
   $('#sh-steps').innerHTML = (g.steps || []).map(s => `<li>${s}</li>`).join('');
   const tip = $('#sh-tip'); tip.hidden = !g.tip; tip.textContent = g.tip ? 'Tip: ' + g.tip : '';
-  const pass = $('#sh-pass'); pass.hidden = !g.pass; pass.textContent = g.pass ? 'Pass when: ' + g.pass : '';
+  const pass = $('#sh-pass'); pass.hidden = !(g.pass || g.goal); pass.textContent = g.pass ? 'Pass when: ' + g.pass : g.goal ? 'You’ve got it when ' + g.goal : ''; pass.classList.toggle('goal', !g.pass && !!g.goal);
   const act = $('#sh-act'); act.hidden = !g.act; act.textContent = g.act ? ACTS[g.act] : '';
   const snd = eventsFor(g).length > 0; $('#sh-play').hidden = !snd; $('#sh-pctl').hidden = !snd; shO.hands = 'both'; $('#sh-hands').hidden = !handsOf(g); paintPctl(); stopPlay();
   updDone();
@@ -1778,6 +1794,7 @@ function micOff() {
   try { if (LI.stream) LI.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
   try { if (LI.ac && LI.ac !== ac) LI.ac.close(); } catch (e) {}
   LI.stream = null; LI.node = null; LI.an = null; LI.ac = null; LI.mute = null; micLive = false; audioMode(); micLevel(0, false);
+  acStale = true; // the next tap gets a fresh sound engine, back on the loudspeaker
 }
 // small live level bar beside Listen to my piano, so you can see the microphone hears the room
 function micLevel(rms, on) { const w = $('#miclvl'); if (!w) return; w.hidden = !on; if (on) w.firstElementChild.style.width = Math.min(100, Math.sqrt(rms) * 420) + '%'; }
@@ -1874,7 +1891,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { if 
 /* ---------- play-along (wait mode) ---------- */
 const PA = [
   {id: 'five', t: 'C five-finger pattern', src: 'Warm-up exercise', notes: 'C4 D4 E4 F4 G4 F4 E4 D4 C4'},
-  {id: 'ocarina', t: 'The five ocarina notes', src: 'D F A B D, as on your ocarina', notes: 'D4 F4 A4 B4 D5 B4 A4 F4 D4'},
+  {id: 'jingle', t: 'Quest-complete jingle', src: 'Week 1 game tune, in your home position', notes: 'C4 E4 G4 G4 F4 E4 D4 C4'},
   {id: 'ode', t: 'Ode to Joy', src: 'Beethoven, public domain', notes: 'E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4 D4 D4 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4 C4 C4'},
   {id: 'saints', t: 'When the Saints Go Marching In', src: 'Traditional, public domain', notes: 'C4 E4 F4 G4 C4 E4 F4 G4 C4 E4 F4 G4 E4 C4 E4 D4'},
   {id: 'tetris', t: 'Korobeiniki (the Tetris theme)', src: 'Russian folk song, public domain', notes: 'E5 B4 C5 D5 C5 B4 A4 A4 C5 E5 D5 C5 B4 C5 D5 E5 C5 A4 A4'},
@@ -1974,6 +1991,15 @@ function setHap(v) { hapOn = v; try { localStorage.setItem(HAPK, v ? '1' : '0');
 setHap(hapOn);
 $('#hap-tog').addEventListener('click', () => setHap(!hapOn));
 $('#hap-test').addEventListener('click', () => { if (navigator.vibrate) { buzz.win(); $('#hap-note').textContent = hapOn ? 'You should feel a short pattern. Nothing? Your phone may have vibration turned off.' : 'Haptics are off: turn them on first.'; } else $('#hap-note').textContent = useSw ? (hapOn ? 'You should have felt a tick when you pressed that. Nothing? Turn on System Haptics in Settings, Sounds & Haptics.' : 'Haptics are off: turn them on first.') : 'This device has no haptics.'; });
+$('#snd-test').addEventListener('click', () => {
+  const a = ctx(); if (!a) { $('#snd-note').textContent = 'This browser has no sound engine.'; return; }
+  chime();
+  setTimeout(() => {
+    $('#snd-note').textContent = a.state === 'running'
+      ? 'You should have heard two notes. Nothing? Turn the volume up with the side buttons (the sound plays even with the silent switch on). Still nothing: close Piano Quest completely (swipe it away in the app switcher) and open it again.'
+      : 'iPhone is holding the sound back. Tap Test sound once more. If it stays quiet, close Piano Quest completely (swipe it away) and open it again.';
+  }, 700);
+});
 const verTag = document.querySelector('meta[name="pq-version"]'); $('#app-ver').textContent = 'App version ' + (verTag ? verTag.content : '?');
 
 // ink: two soft circles grow from where a button was touched, then fade
@@ -2204,6 +2230,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 .npop .row .btn{flex:1}
 .npop.locked .npt{color:var(--soft)}
 .npop.locked .npbar{display:none}
+.pass.goal{background:light-dark(#dcf8e6,#13281d)}
 /* in a lesson or a sheet the close button sits at the top, so toasts move to the bottom */
 body:has(#sess:not([hidden])) #toasts,body:has(#sheet:not([hidden])) #toasts{top:auto;bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){#fb,#fb.in{transition:none}}
