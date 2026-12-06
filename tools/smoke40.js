@@ -3,7 +3,7 @@
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
 let fails = 0; const ok = (c, m) => { console.log(c ? 'OK  ' : 'FAIL', m); fails += !c; };
 const SRC = path.resolve(__dirname, '../docs'), DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rngsw-'));
-for (const f of fs.readdirSync(SRC)) fs.copyFileSync(path.join(SRC, f), path.join(DIR, f));
+for (const f of fs.readdirSync(SRC)) { const src = path.join(SRC, f); if (fs.statSync(src).isFile()) fs.copyFileSync(src, path.join(DIR, f)); } // v92: skip docs/piano-quest (another app)
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 let down = false;
 const srv = http.createServer((q, s) => {

@@ -1,6 +1,7 @@
 // Backup / restore (Settings): node tools/smoke38.js [index.html]
 const { chromium } = require('playwright'), path = require('path'), url = require('url'), fs = require('fs'), os = require('os');
 const URL = url.pathToFileURL(path.resolve(process.argv[2] || 'index.html')).href;
+const VER = (fs.readFileSync(path.resolve(process.argv[2] || 'index.html'), 'utf8').match(/name="rng-version" content="(v\d+)"/) || [])[1]; // the page's own version, so a release needs no test edit
 let fails = 0; const ok = (c, m) => { console.log(c ? 'OK  ' : 'FAIL', m); fails += !c; };
 (async () => {
   const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, acceptDownloads: true });
@@ -18,7 +19,7 @@ let fails = 0; const ok = (c, m) => { console.log(c ? 'OK  ' : 'FAIL', m); fails
   const dl = p.waitForEvent('download', { timeout: 4000 }).catch(() => null); await p.tap('#bkSave'); const d = await dl;
   let file = null; if (d) { file = path.join(os.tmpdir(), 'rng-bk-' + Date.now() + '.json'); await d.saveAs(file); }
   const saved = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
-  ok(saved && saved.app === 'gen67-rng-tool' && saved.version === 'v91' && saved.data['rng-targets-v1'] && saved.data['eggrng-profiles-v1'], 'Save backup downloads ' + (d && d.suggestedFilename()) + ' with profiles and targets');
+  ok(saved && saved.app === 'gen67-rng-tool' && saved.version === VER && saved.data['rng-targets-v1'] && saved.data['eggrng-profiles-v1'], 'Save backup downloads ' + (d && d.suggestedFilename()) + ' with profiles and targets');
   const txt = await p.evaluate(() => JSON.stringify(rngBackup.collect()));
   // wipe, then restore by pasting
   await p.evaluate(() => { pClose.click(); localStorage.clear(); }); await p.reload(); await p.waitForTimeout(500);
