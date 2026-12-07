@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Piano Quest">
 <meta name="description" content="A game that teaches jazz chords and video game music on piano.">
-<meta name="pq-version" content="v8">
+<meta name="pq-version" content="v9">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1098,11 +1098,12 @@ function endKeys() {
 }
 function hit(m, piano, voiced) {
   ctx(); if (!piano && !voiced) tone(m);
-  if (game === 'play') { paAnswer(m); return; }
+  if (game === 'play') { paAnswer(m, piano); return; }
   if (game === 'keys') {
     if (kf.on) {
       if (kf.lock) return;
-      const ok = m % 12 === kf.pc; kf.lock = true;
+      if (piano && kf.prev === m % 12 && m % 12 !== kf.pc && performance.now() - kf.prevT < 1500) return;
+      const ok = m % 12 === kf.pc; kf.lock = true; kf.prev = m % 12; kf.prevT = performance.now();
       fx.ask(ok);
       if (ok) { kf.correct++; flash(m, 'ok', 360); buzz.ok(); }
       else { buzz.bad(); flash(m, 'bad', 800); kb.querySelectorAll('.k').forEach(b => { if (+b.dataset.m % 12 === kf.pc) flash(+b.dataset.m, 'ok', 800); }); }
@@ -1794,7 +1795,7 @@ async function micOn() {
   // Safari only runs nodes that lead to the speaker: route the analyser into a silent gain so it keeps getting sound
   LI.mute = a.createGain(); LI.mute.gain.value = 0; LI.an.connect(LI.mute); LI.mute.connect(a.destination);
   LI.td = new Float32Array(LI.an.fftSize); LI.fd = new Float32Array(LI.an.frequencyBinCount);
-  LI.floor = .002; LI.dead = 0; LI.asleep = 0; LI.warned = false;
+  LI.floor = .002; LI.rq = []; LI.hq = []; LI.peak = 0; LI.hfPrev = 1; LI.hfFloor = 1e-4; LI.dead = 0; LI.asleep = 0; LI.warned = false;
   if (ac && ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {});
   clearInterval(LI.id); LI.id = setInterval(frame, 40);
   return true;
@@ -1829,7 +1830,7 @@ function ckSeq(g) {
 async function ckStart(g, box, btn, where, done) {
   const sq = ckSeq(g); if (!sq || !box) return;
   stopPlay(); ckStop();
-  Object.assign(ck, {on: true, seq: sq.seq, kind: sq.kind, i: 0, miss: 0, box, btn, where, done, msg: '', mine: !LI.on});
+  Object.assign(ck, {on: true, seq: sq.seq, kind: sq.kind, i: 0, miss: 0, box, btn, where, done, msg: '', t: 0, mine: !LI.on});
   box.hidden = false; ckPaint();
   if (ck.mine) { await listenOnNow(); if (!ck.on) return; if (!LI.on) { ck.msg = 'The microphone did not start. Allow it for this site, then try again.'; ck.on = false; ckPaint(); return; } }
   ckPaint();
@@ -1850,11 +1851,21 @@ function ckPaint() {
     `<p class="sub ckmsg">${ck.msg || (fin ? '' : ck.kind === 'notes' ? 'Play the gold note on your piano. Any octave counts.' : 'Play the gold chord on your piano, all its notes together.')}</p>`;
   if (ck.btn) ck.btn.textContent = ck.on ? 'Stop listening' : 'Check my playing';
 }
+const samePc = (a, b) => ((a - b) % 12 + 12) % 12 === 0;
 function ckNote(m) {
   if (ck.kind !== 'notes' || ck.i >= ck.seq.length) return;
-  const want = ck.seq[ck.i];
-  if (((m - want) % 12 + 12) % 12 === 0) { ck.i++; ck.msg = ''; buzz.ok(); if (ck.i >= ck.seq.length) { ckWin(); return; } }
-  else { ck.miss++; buzz.bad(); ck.msg = `That was ${noteLetter(m)}. The gold note is ${noteLetter(want)}.`; }
+  const want = ck.seq[ck.i], next = ck.seq[ck.i + 1], prev = ck.seq[ck.i - 1], now = performance.now();
+  if (samePc(m, want)) ck.i++;
+  else if (next != null && samePc(m, next)) {
+    // you are already on the next note: the microphone missed one (often a repeated note, which it hears
+    // least well) or you skipped it. A missed repeat is not your slip.
+    if (!(prev != null && samePc(want, prev))) ck.miss++;
+    ck.i += 2;
+  }
+  else if (prev != null && samePc(m, prev) && now - ck.t < 1500) return; // the last note still ringing
+  else { ck.miss++; buzz.bad(); ck.msg = `That was ${noteLetter(m)}. The gold note is ${noteLetter(want)}.`; ckPaint(); return; }
+  ck.t = now; ck.msg = ''; buzz.ok();
+  if (ck.i >= ck.seq.length) { ckWin(); return; }
   ckPaint();
 }
 function ckChord(notes) {
@@ -1883,21 +1894,28 @@ function frame() {
   micLevel(rms, LI.on && LI.src === 'mic');
   // nothing at all for 3 seconds: the microphone is not delivering sound
   if (rms < 1e-6) { if (++LI.dead > 75) micTrouble('dead'); } else { LI.dead = 0; if (LI.warned) { LI.warned = false; updHearLine([]); } }
+  // high-frequency energy (second difference) over the last 40 ms: a hammer strike shows up here,
+  // even when the same key is struck again while it still rings
+  let hf = 0; for (let i = w.length - 1920; i < w.length; i++) { const d = w[i] - 2 * w[i - 1] + w[i - 2]; hf += d * d; } hf = Math.sqrt(hf / 1920);
+  // noise floors from the quietest moment of the last 4 seconds, so they never creep up while you play
+  LI.rq.push(rms); LI.hq.push(hf); if (LI.rq.length > 100) { LI.rq.shift(); LI.hq.shift(); }
+  LI.peak = Math.max(rms, LI.peak * .985);
+  LI.floor = Math.min(Math.max(1e-5, Math.min(...LI.rq)), LI.peak / 10 + 1e-5); LI.hfFloor = Math.max(1e-6, Math.min(...LI.hq));
+  const hfJump = hf > LI.hfPrev * 2 && hf > LI.hfFloor * 4; LI.hfPrev = hf;
   // the gate follows the room: a few times the background noise, set by the sensitivity slider
   const k = 1.6 + (10 - state.sens) * .35, gate = Math.max(.0012 + (10 - state.sens) * .0005, LI.floor * k);
   if (performance.now() < quietUntil || rms < gate) {
-    if (rms < LI.floor) LI.floor = LI.floor * .7 + rms * .3; else LI.floor = Math.min(.05, LI.floor * .995 + rms * .005);
     LI.silent++; LI.env = rms;
     if (LI.silent > 3) { LI.stable = {m: null, n: 0}; LI.last.m = null; LI.chordN = 0; showHear([]); }
     return;
   }
-  if (rms > LI.env * 1.7 && rms > gate * 2) { LI.attack = true; LI.stable = {m: null, n: 0}; }
+  if ((rms > LI.env * 1.5 && rms > gate * 1.6) || (hfJump && rms > gate * 1.2)) { LI.attack = true; LI.stable = {m: null, n: 0}; }
   LI.env = LI.env * .6 + rms * .4; LI.silent = 0;
   const f = yin(w, A.sampleRate), m = f ? toMidi(f) : null;
   an.getFloatFrequencyData(LI.fd);
   const poly = polyNotes(LI.fd, A.sampleRate, an.fftSize);
   if (m != null && m >= 36 && m <= 96) { if (LI.stable.m === m) LI.stable.n++; else LI.stable = {m, n: 1}; }
-  if (LI.stable.n >= 3) { const t = performance.now(); if (LI.stable.m !== LI.last.m || (LI.attack && t - LI.last.t > 200)) { LI.last = {m: LI.stable.m, t}; LI.attack = false; heardNote(LI.stable.m); } }
+  if (LI.stable.n >= (LI.attack ? 2 : 3)) { const t = performance.now(); if (LI.stable.m !== LI.last.m || (LI.attack && t - LI.last.t > 200)) { LI.last = {m: LI.stable.m, t}; LI.attack = false; heardNote(LI.stable.m); } }
   heardNotes(poly.length ? poly : (m != null ? [m] : []));
 }
 function micTrouble(kind) {
@@ -1969,12 +1987,17 @@ const PA = [
 PA.forEach(x => { x.notes = x.notes.split(' '); });
 const pa = {song: 0, i: 0, miss: 0, strict: false, msg: '', t0: 0};
 function paReset() { Object.assign(pa, {i: 0, miss: 0, msg: '', t0: 0}); }
-function paTarget(m) { const n = M(PA[pa.song].notes[pa.i]); return pa.strict ? m === n : ((m - n) % 12 + 12) % 12 === 0; }
-function paAnswer(m) {
+function paAt(m, i) { const sg = PA[pa.song]; if (i < 0 || i >= sg.notes.length) return false; const n = M(sg.notes[i]); return pa.strict ? m === n : samePc(m, n); }
+function paTarget(m) { return paAt(m, pa.i); }
+function paAnswer(m, piano) {
   const sg = PA[pa.song]; if (pa.i >= sg.notes.length) return;
   if (!pa.t0) pa.t0 = Date.now();
+  const now = performance.now();
+  // from the real piano: the last note ringing on is not a slip, and a missed repeated note is skipped
+  if (piano && !paTarget(m) && paAt(m, pa.i - 1) && now - (pa.t || 0) < 1500) return;
+  if (piano && !paTarget(m) && paAt(m, pa.i + 1)) { if (!(pa.i > 0 && samePc(M(sg.notes[pa.i]), M(sg.notes[pa.i - 1])))) pa.miss++; pa.i++; }
   if (paTarget(m)) {
-    flash(m, 'ok', 300); pa.i++; pa.msg = ''; buzz.ok();
+    pa.t = now; flash(m, 'ok', 300); pa.i++; pa.msg = ''; buzz.ok();
     if (pa.i >= sg.notes.length) {
       const clean = !pa.miss, xp = 10 + (clean ? 10 : 0), secs = Math.round((Date.now() - pa.t0) / 1000);
       state.paDone++; if (clean) state.paClean++; addXP(xp); fanfare();
