@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Piano Quest">
 <meta name="description" content="A game that teaches jazz chords and video game music on piano.">
-<meta name="pq-version" content="v11">
+<meta name="pq-version" content="v12">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2282,7 +2282,7 @@ const fx = (() => {
     if (!anchor || !anchor.isConnected) return;
     const r = anchor.getBoundingClientRect(); if (!r.width) return;
     if (lastCloud && lastCloud.isConnected) { const old = lastCloud; old.animate ? old.animate([{opacity: 1}, {opacity: 0}], {duration: 120, fill: 'forwards'}).onfinish = () => old.remove() : old.remove(); }
-    const c = document.createElement('div'); c.className = 'cloud ' + kind; c.setAttribute('aria-hidden', 'true');
+    const c = document.createElement('div'); c.className = 'cloud ' + (kind === 'combo' ? 'gold' : kind); // not .combo: that is the counter chip's class c.setAttribute('aria-hidden', 'true');
     c.textContent = text; if (sub) { const sm = document.createElement('small'); sm.textContent = sub; c.appendChild(sm); }
     layer.appendChild(c); lastCloud = c;
     const x = Math.round(r.left + r.width / 2), y = Math.round(r.top - 6), at = `translate(${x}px,${y}px) translate(-50%,-100%)`;
@@ -2408,7 +2408,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 .cloud::after{width:36px;height:36px;right:12%;top:-15px}
 .cloud small{display:block;font:800 11px/1.25 Nunito,system-ui,sans-serif;margin-top:3px;letter-spacing:.01em}
 .cloud.nice{color:#1f9a52}
-.cloud.combo{color:#9a5a00;background:#fff1b8}
+.cloud.gold{color:#9a5a00;background:#fff1b8}
 .cloud.almost{color:#a85d00;background:#fff4dc}
 .cloud.oops{color:#c42634;background:#ffe6e8}
 /* the note chips answer too: a hit pops green, a miss shakes */
