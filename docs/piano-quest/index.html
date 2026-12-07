@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Piano Quest">
 <meta name="description" content="A game that teaches jazz chords and video game music on piano.">
-<meta name="pq-version" content="v9">
+<meta name="pq-version" content="v10">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1026,6 +1026,7 @@ function paintKb() {
   kb.classList.toggle('names', game === 'chords' || game === 'play' || (game === 'ear' && ear.answered) || (game === 'keys' && showNames && !kf.on));
   kb.querySelectorAll('.k').forEach(b => { const m = +b.dataset.m; b.classList.toggle('sel', (game === 'chords' && cb.sel.has(m)) || (game === 'play' && pa.i < PA[pa.song].notes.length && paTarget(m))); b.classList.toggle('ans', (game === 'chords' && cb.revealed && !!cb.target && cb.target.pcs.includes(m % 12)) || (game === 'ear' && ear.answered && !!ear.t && ear.t.pcs.includes(m % 12))); });
 }
+function kbKey(m) { let b = kb.querySelector(`[data-m="${m}"]`); if (!b) { const pc = ((m % 12) + 12) % 12; b = [...kb.querySelectorAll('.k')].find(k => +k.dataset.m % 12 === pc); } return b; }
 function flash(m, cls, ms) { let b = kb.querySelector(`[data-m="${m}"]`); if (!b) { const pc = ((m % 12) + 12) % 12; b = [...kb.querySelectorAll('.k')].find(k => +k.dataset.m % 12 === pc); } if (!b) return; b.classList.add(cls); setTimeout(() => b.classList.remove(cls), ms); }
 function renderGame() {
   $('#gk').setAttribute('aria-pressed', game === 'keys'); $('#gc').setAttribute('aria-pressed', game === 'chords'); $('#ge').setAttribute('aria-pressed', game === 'ear'); $('#gp').setAttribute('aria-pressed', game === 'play');
@@ -1036,7 +1037,7 @@ function renderGame() {
     opts.innerHTML = `<select class="pasel" id="pa-sel" aria-label="Choose a tune">${PA.map((x, i) => `<option value="${i}"${i === pa.song ? ' selected' : ''}>${x.t}</option>`).join('')}</select><button data-o="pastrict" aria-pressed="${pa.strict}">Exact octave</button>`;
     if (pa.i >= nt.length) { ask.textContent = 'Done!'; hint.textContent = pa.msg; btns.innerHTML = '<button class="btn gold" data-a="parestart">Play it again</button>'; }
     else { const n = nt[pa.i]; ask.textContent = bare(n); hint.textContent = pa.msg || (LI.on ? 'Play the gold key on your piano.' : 'Tap the gold key, or turn on Listen to my piano and play it for real.'); btns.innerHTML = '<button class="btn" data-a="parestart">Restart</button><button class="btn" data-a="pahear">Hear it</button>'; }
-    sc.innerHTML = `<div style="flex-basis:100%"><div class="pachips">${nt.map((n, i) => `<span class="${i < pa.i ? 'did' : i === pa.i ? 'now' : ''}">${bare(n)}</span>`).join('')}</div><p class="sub" style="margin:8px 0 0">${pa.i} of ${nt.length} · ${pa.miss} slips · ${sg.src}</p></div>`;
+    sc.innerHTML = `<div style="flex-basis:100%"><div class="pachips">${nt.map((n, i) => `<span class="${i < pa.i ? 'did' : i === pa.i ? 'now' : ''}${i === pa.hit ? ' hit' : ''}${i === pa.i && pa.shake ? ' shake' : ''}">${bare(n)}</span>`).join('')}</div>${pa.combo >= 2 && pa.i < nt.length ? `<p class="pacombo"><span class="combo bump">${pa.combo}× combo</span></p>` : ''}<p class="sub" style="margin:8px 0 0">${pa.i} of ${nt.length} · ${pa.miss} slips · ${sg.src}</p></div>`;
     paintKb(); return;
   }
   if (game === 'ear') {
@@ -1104,7 +1105,8 @@ function hit(m, piano, voiced) {
       if (kf.lock) return;
       if (piano && kf.prev === m % 12 && m % 12 !== kf.pc && performance.now() - kf.prevT < 1500) return;
       const ok = m % 12 === kf.pc; kf.lock = true; kf.prev = m % 12; kf.prevT = performance.now();
-      fx.ask(ok);
+      fx.ask(ok); kf.combo = ok ? (kf.combo || 0) + 1 : 0;
+      if (ok) judgeHit(kbKey(m), kf.combo); else judgeMiss(kbKey(m), m, kf.pc);
       if (ok) { kf.correct++; flash(m, 'ok', 360); buzz.ok(); }
       else { buzz.bad(); flash(m, 'bad', 800); kb.querySelectorAll('.k').forEach(b => { if (+b.dataset.m % 12 === kf.pc) flash(+b.dataset.m, 'ok', 800); }); }
       setTimeout(() => { if (kf.on) { kf.lock = false; nextKey(); } }, ok ? 400 : 950);
@@ -1276,7 +1278,7 @@ const AL = ['Cm7','F7','B♭maj7','E♭maj7','Am7♭5','D7','Gm','Gm'], ALV = {'
 const G = {
  'w1-0': {how: 'You will learn to find any note just by looking at the black keys. They come in groups of 2 and 3, and that pattern repeats all the way up the piano.', steps: ['Look at your piano: the black keys go in a group of 2, then a group of 3, then 2, then 3, all the way up.', 'Pick any group of 2 black keys. The white key just to the left of it is C.', 'Pick any group of 3 black keys. The white key just to the left of it is F.', 'Find the C closest to the middle of your piano. That is middle C, your home base.', 'From middle C, play the white keys going right and say each name: C D E F G A B, then C again.'], goal: 'you can point at any C or F without counting keys.', tip: 'The picture below shows it: every C sits left of 2 black keys, every F left of 3. Tap Play it to hear each one.', vis: {t: 'kb', notes: 'C3 F3 C4 F4 C5', arp: true, cap: 'Every C sits left of 2 black keys, every F left of 3'}, act: 'keys'},
  'w1-1': {how: 'A speed drill for your eyes: soon you will spot every C and F without thinking.', steps: ['Go to the far left of your piano and find the lowest C (left of the first group of 2 black keys).', 'Play it with your right-hand index finger and say “C”.', 'Jump right to the next C (left of the next group of 2) and play it. Keep going until you reach the top.', 'Now do the same with every F (left of each group of 3 black keys).', 'Extra: close your eyes, feel for a group of 2 black keys and play the C next to it.'], goal: 'you can play every C, and then every F, from bottom to top without stopping.', tip: 'Go slowly at first. Speed comes by itself after a few days.', vis: {t: 'kb', notes: 'C3 C4 C5', arp: true, cap: 'Every C, from the bottom to the top'}, act: 'keys'},
- 'w1-2': {how: 'This is your home position for the first weeks: one finger per key, so you never have to look for a note.', steps: ['Right hand: put your thumb (finger 1) on middle C. Let fingers 2, 3, 4 and 5 rest on D, E, F and G.', 'Play C D E F G, one key at a time, then come back down G F E D C. Every note equally loud and equally long.', 'That is one round. Do 10 rounds.', 'Left hand: put your little finger (5) on the C below middle C, so your thumb (1) lands on G. Play C D E F G and back down, 10 rounds.', 'Tap Play it to hear the speed to aim for: slow and steady.'], goal: '10 even rounds with each hand, every finger staying on its own key.', tip: 'Curve your fingers as if holding a small ball, and play with your fingertips.', vis: {t: 'kb', notes: 'C4 D4 E4 F4 G4', lab: '1 2 3 4 5', arp: true, back: true, cap: 'Right hand. The numbers are fingers: thumb = 1'}, play: {mel: 'C4 D4 E4 F4 G4 F4 E4 D4 C4', dur: '1 1 1 1 1 1 1 1 2', bpm: 76}},
+ 'w1-2': {how: 'This is your home position for the first weeks: one finger per key, so you never have to look for a note.', steps: ['Right hand: put your thumb (finger 1) on middle C. Let fingers 2, 3, 4 and 5 rest on D, E, F and G.', 'Play C D E F G, one key at a time, then come back down G F E D C. Every note equally loud and equally long.', 'That is one round. Do 10 rounds.', 'Left hand: put your little finger (5) on the C below middle C, so your thumb (1) lands on G. Play C D E F G and back down, 10 rounds.', 'Tap Play it to hear the speed to aim for: slow and steady.'], goal: '10 even rounds with each hand, every finger staying on its own key.', tip: 'Curve your fingers as if holding a small ball, and play with your fingertips.', vis: {t: 'kb', notes: 'C4 D4 E4 F4 G4', lab: '1 2 3 4 5', arp: true, back: true, cap: 'Right hand. The numbers are fingers: thumb = 1'}, play: {mel: 'C4 D4 E4 F4 G4 F4 E4 D4 C4', dur: '1 1 1 1 1 1 1 1 2', bpm: 76}, reps: 10},
  'w1-3': {how: 'Ode to Joy (Beethoven) only uses your five home keys, C to G, so your hand never has to move.', steps: ['Put your right hand in home position: thumb on middle C, one finger on each of C D E F G.', 'Tap Play it and listen once while the notes light up.', 'Play the first part: E E F G, then G F E D.', 'Then the second part: C C D E, then E D D (make that first E a little longer).', 'The small numbers under the notes are your fingers: 3 3 4 5, 5 4 3 2, 1 1 2 3, 3 2 2.', 'Put it together slowly, then play along with Play it.'], goal: 'you can play the whole line without stopping.', tip: 'Say the letters out loud as you play. You will know it by heart in a day or two.', vis: {t: 'mel', notes: ODE, dur: ODED, fing: true, cap: 'Small numbers are fingers: thumb = 1'}, play: {mel: ODE, dur: ODED, bpm: 96}},
  'w1-4': {how: 'Game music is full of short jingles built from the notes of one chord. Here you make your own quest-complete jingle, using only your five home keys.', steps: ['Right hand in home position: thumb on middle C.', 'Play C, E and G with fingers 1, 3 and 5: short, short, long. Ta-ta-taaa!', 'Then run down G F E D C with fingers 5 4 3 2 1, and hold the last C.', 'Tap Play it to hear how it should sound, then play it yourself.', 'Make it yours: louder, faster, or try ending on G instead of C.'], goal: 'it sounds like you just cleared a level.', tip: 'Short notes light and bouncy, the long notes held for their full length.', vis: {t: 'mel', notes: 'C4 E4 G4 G4 F4 E4 D4 C4', dur: '.5 .5 1.5 .5 .5 .5 .5 2', fing: true, cap: 'Small numbers are fingers: thumb = 1'}, play: {mel: 'C4 E4 G4 G4 F4 E4 D4 C4', dur: '.5 .5 1.5 .5 .5 .5 .5 2', bpm: 120}},
  'w2-0': {goal: 'you can build C, F and G major without counting out loud.', how: 'Every major triad is built the same way: start on a root, count up 4 half steps, then 3 more. A half step is the very next key, black or white.', steps: ['Play C, the root.', 'Count 4 half steps up (C♯, D, D♯, E) and play E.', 'Count 3 more (F, F♯, G) and play G.', 'Play C, E and G together with fingers 1, 3 and 5.'], tip: 'The counting never changes, even in keys that use black keys.', vis: {t: 'kb', notes: 'C4 E4 G4', cap: 'C major: up 4 half steps, then up 3'}, act: 'triads'},
@@ -1830,7 +1832,10 @@ function ckSeq(g) {
 async function ckStart(g, box, btn, where, done) {
   const sq = ckSeq(g); if (!sq || !box) return;
   stopPlay(); ckStop();
-  Object.assign(ck, {on: true, seq: sq.seq, kind: sq.kind, i: 0, miss: 0, box, btn, where, done, msg: '', t: 0, mine: !LI.on});
+  let lo = 60, hi = 71;
+  if (sq.kind === 'notes') { lo = Math.min(...sq.seq) - 1; while (!WHITE.has(lo % 12)) lo--; hi = Math.max(...sq.seq) + 1; while (!WHITE.has(hi % 12)) hi++; }
+  Object.assign(ck, {on: true, seq: sq.seq, kind: sq.kind, i: 0, miss: 0, box, btn, where, done, msg: '', t: 0, combo: 0, shown: 0, hit: -1, shake: false, mine: !LI.on,
+    lo, hi, reps: sq.kind === 'notes' && g.reps > 1 ? g.reps : 1, round: 0, trail: [], lit: []});
   box.hidden = false; ckPaint();
   if (ck.mine) { await listenOnNow(); if (!ck.on) return; if (!LI.on) { ck.msg = 'The microphone did not start. Allow it for this site, then try again.'; ck.on = false; ckPaint(); return; } }
   ckPaint();
@@ -1846,38 +1851,76 @@ function ckPaint() {
   const b = ck.box; if (!b) return;
   const fin = ck.i >= ck.seq.length, lab = x => ck.kind === 'notes' ? noteLetter(x) : x.lab;
   const head = fin ? 'You played it!' : ck.on ? (LI.on ? `Listening${LI.src === 'midi' ? ' (MIDI)' : ''}…` : 'Starting the microphone…') : 'Stopped';
-  b.innerHTML = `<div class="ckhead"><b>${head}</b>${ck.on ? '<span class="miclvl ckl" aria-hidden="true"><i></i></span>' : ''}<small>${Math.min(ck.i, ck.seq.length)} / ${ck.seq.length}</small></div>` +
-    `<div class="pachips">${ck.seq.map((x, i) => `<span class="${i < ck.i ? 'did' : i === ck.i && !fin ? 'now' : ''}">${lab(x)}</span>`).join('')}</div>` +
-    `<p class="sub ckmsg">${ck.msg || (fin ? '' : ck.kind === 'notes' ? 'Play the gold note on your piano. Any octave counts.' : 'Play the gold chord on your piano, all its notes together.')}</p>`;
+  const cb = ck.combo >= 2 ? `<span class="combo${ck.combo > (ck.shown || 0) ? ' bump' : ''}" aria-label="${ck.combo} in a row">${ck.combo}× combo</span>` : '';
+  const cnt = ck.reps > 1 ? `Round ${Math.min(ck.round + 1, ck.reps)} of ${ck.reps}` : `${Math.min(ck.i, ck.seq.length)} / ${ck.seq.length}`;
+  const tr = ck.trail.length ? `<p class="cktrail">You played${ck.trail.map(t => ` <span class="${t.c}">${t.l}</span>`).join('')}</p>` : '';
+  b.innerHTML = `<div class="ckhead">${cb && !fin ? cb : `<b>${head}</b>`}${ck.on ? '<span class="miclvl ckl" aria-hidden="true"><i></i></span>' : ''}<small class="ckround">${cnt}</small></div>` +
+    `<div class="pachips">${ck.seq.map((x, i) => `<span class="${i < ck.i ? 'did' : i === ck.i && !fin ? 'now' : ''}${i === ck.hit ? ' hit' : ''}${i === ck.i && ck.shake ? ' shake' : ''}">${lab(x)}</span>`).join('')}</div>` +
+    ckKbHtml() + tr +
+    `<p class="sub ckmsg">${ck.msg || (fin ? '' : ck.kind === 'notes' ? `Play the gold note on your piano. Any octave counts${ck.reps > 1 ? ', with either hand' : ''}.` : 'Play the gold chord on your piano, all its notes together.')}</p>`;
   if (ck.btn) ck.btn.textContent = ck.on ? 'Stop listening' : 'Check my playing';
+  ck.shown = ck.combo || 0; ck.hit = -1; ck.shake = false; ck.lit = [];
 }
+// a small keyboard that answers what you play: gold = the next note, then each key you play lights up
+// green (right), amber (one key off) or red, right where it sits on the keyboard
+function ckKbHtml() {
+  const lo = ck.lo, hi = ck.hi, wl = [], fin = ck.i >= ck.seq.length; for (let m = lo; m <= hi; m++) if (WHITE.has(m % 12)) wl.push(m);
+  const tgt = new Set(fin ? [] : ck.kind === 'notes' ? [ck.seq[ck.i]] : ck.seq[ck.i].pcs.map(p => lo + ((p - lo) % 12 + 12) % 12));
+  const lit = new Map(ck.lit.map(x => [x.m, x.c])), cls = m => (tgt.has(m) ? ' t' : '') + (lit.has(m) ? ' ' + lit.get(m) : '');
+  let h = wl.map(m => `<i class="w${cls(m)}">${tgt.has(m) && ck.kind === 'notes' ? noteLetter(m) : ''}</i>`).join('');
+  for (let m = lo + 1; m < hi; m++) if (!WHITE.has(m % 12)) h += `<i class="b${cls(m)}" style="--x:${wl.indexOf(m - 1) + 1}"></i>`;
+  return `<div class="ckkb" style="--n:${wl.length}" aria-hidden="true">${h}</div>`;
+}
+// where a heard note sits on that keyboard: next to the note you were after, whatever octave you played it in
+function ckKey(m, want) { let k = want + ((m - want) % 12 + 18) % 12 - 6; while (k < ck.lo) k += 12; while (k > ck.hi) k -= 12; return k; }
+function ckLog(l, c, keys) { ck.trail.push({l, c}); if (ck.trail.length > 8) ck.trail.shift(); ck.lit = keys.map(m => ({m, c})); }
+// move on through the notes; an exercise you repeat (the five-finger pattern) starts the next round
+function ckAdvance(k) { for (; k > 0; k--) { ck.i++; if (ck.i >= ck.seq.length && ck.round + 1 < ck.reps) { ck.round++; ck.i = 0; } } }
+const ckChip = i => ck.box && ck.box.querySelectorAll('.pachips span')[i];
 const samePc = (a, b) => ((a - b) % 12 + 12) % 12 === 0;
+// a wrong note one key away (a half or whole step) is "Almost!": which way to move
+function nearBy(m, want) { const d = ((want - m) % 12 + 12) % 12; return d === 1 || d === 2 ? 'right' : d === 10 || d === 11 ? 'left' : null; }
+const hitWord = c => c >= 8 ? 'On fire!' : c >= 5 ? 'Awesome!' : c >= 3 ? 'Great!' : c % 2 ? 'Nice!' : 'Yes!';
+function judgeHit(anchor, combo) { fx.judge(anchor, combo >= 5 ? 'combo' : 'nice', hitWord(combo), combo >= 3 ? `${combo} in a row` : ''); }
+function judgeMiss(anchor, m, want) { const n = nearBy(m, want); fx.judge(anchor, n ? 'almost' : 'oops', n ? 'Almost!' : 'Oops!', n === 'right' ? 'one key to the right →' : n === 'left' ? '← one key to the left' : ''); return n; }
 function ckNote(m) {
   if (ck.kind !== 'notes' || ck.i >= ck.seq.length) return;
-  const want = ck.seq[ck.i], next = ck.seq[ck.i + 1], prev = ck.seq[ck.i - 1], now = performance.now();
-  if (samePc(m, want)) ck.i++;
+  const L = ck.seq.length, more = ck.round + 1 < ck.reps, now = performance.now();
+  const want = ck.seq[ck.i], next = ck.i + 1 < L ? ck.seq[ck.i + 1] : more ? ck.seq[0] : null, prev = ck.i > 0 ? ck.seq[ck.i - 1] : ck.round > 0 ? ck.seq[L - 1] : null;
+  let step = 1;
+  if (samePc(m, want)) step = 1;
   else if (next != null && samePc(m, next)) {
     // you are already on the next note: the microphone missed one (often a repeated note, which it hears
     // least well) or you skipped it. A missed repeat is not your slip.
-    if (!(prev != null && samePc(want, prev))) ck.miss++;
-    ck.i += 2;
+    if (!(prev != null && samePc(want, prev))) { ck.miss++; ck.combo = 0; }
+    step = 2;
   }
   else if (prev != null && samePc(m, prev) && now - ck.t < 1500) return; // the last note still ringing
-  else { ck.miss++; buzz.bad(); ck.msg = `That was ${noteLetter(m)}. The gold note is ${noteLetter(want)}.`; ckPaint(); return; }
-  ck.t = now; ck.msg = ''; buzz.ok();
-  if (ck.i >= ck.seq.length) { ckWin(); return; }
+  else {
+    ck.miss++; ck.combo = 0; buzz.bad(); ck.shake = true;
+    const n = nearBy(m, want);
+    ck.msg = n ? `Almost! Go one key to the ${n}, to ${noteLetter(want)}.` : `That was ${noteLetter(m)}. The gold note is ${noteLetter(want)}.`;
+    ckLog(noteLetter(m).split('/')[0], n ? 'near' : 'bad', [ckKey(m, want)]);
+    ckPaint(); judgeMiss(ckChip(ck.i), m, want); return;
+  }
+  ckLog(noteLetter(m).split('/')[0], 'ok', [step === 1 ? want : next]);
+  const r0 = ck.round; ck.t = now; ck.msg = ''; buzz.ok(); ck.combo = (ck.combo || 0) + 1;
+  ckAdvance(step); ck.hit = ck.round === r0 ? ck.i - 1 : -1;
+  if (ck.i >= L) { ckWin(); return; }
   ckPaint();
+  if (ck.round !== r0) fx.judge(ck.box && ck.box.querySelector('.ckround'), 'combo', `Round ${ck.round} done!`, `${ck.reps - ck.round} to go`);
+  else judgeHit(ckChip(ck.i - 1), ck.combo);
 }
 function ckChord(notes) {
   if (ck.kind !== 'chords' || ck.i >= ck.seq.length || !notes.length) return;
-  if (chordHit(notes, ck.seq[ck.i].pcs)) { if (++LI.chordN >= (LI.src === 'midi' ? 1 : 4)) { LI.chordN = 0; ck.i++; ck.msg = ''; buzz.ok(); if (ck.i >= ck.seq.length) { ckWin(); return; } ckPaint(); } }
+  if (chordHit(notes, ck.seq[ck.i].pcs)) { if (++LI.chordN >= (LI.src === 'midi' ? 1 : 4)) { LI.chordN = 0; const c = ck.seq[ck.i]; ckLog(c.lab, 'ok', c.pcs.map(p => ck.lo + ((p - ck.lo) % 12 + 12) % 12)); ck.i++; ck.msg = ''; buzz.ok(); ck.combo = (ck.combo || 0) + 1; ck.hit = ck.i - 1; if (ck.i >= ck.seq.length) { ckWin(); return; } ckPaint(); judgeHit(ckChip(ck.i - 1), ck.combo); } }
   else LI.chordN = 0;
 }
 function ckWin() {
-  const clean = !ck.miss; ck.msg = clean ? 'Every note right.' : `${ck.miss} slip${ck.miss === 1 ? '' : 's'} on the way, and you got there.`;
+  const clean = !ck.miss, rr = ck.reps > 1 ? `All ${ck.reps} rounds` : 'Every note right'; ck.msg = clean ? rr + '.' : `${ck.miss} slip${ck.miss === 1 ? '' : 's'} on the way, and you got there.`;
   const marked = ck.done ? ck.done() : false;
   ckPaint();
-  fx.feedback(true, clean ? 'Clean! You played it.' : 'You played it!', ck.msg + (marked ? ' Marked as done.' : ''), 2600);
+  fx.feedback(true, clean ? 'Full combo!' : 'You played it!', (clean ? rr + ', no slips.' : ck.msg) + (marked ? ' Marked as done.' : ''), 2600);
   ck.on = false; if (ck.mine && LI.on) listenOff(); ck.mine = false; if (ck.btn) ck.btn.textContent = 'Check again';
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden && ck.on) ckStop(); });
@@ -1986,7 +2029,7 @@ const PA = [
 ];
 PA.forEach(x => { x.notes = x.notes.split(' '); });
 const pa = {song: 0, i: 0, miss: 0, strict: false, msg: '', t0: 0};
-function paReset() { Object.assign(pa, {i: 0, miss: 0, msg: '', t0: 0}); }
+function paReset() { Object.assign(pa, {i: 0, miss: 0, msg: '', t0: 0, combo: 0, hit: -1, shake: false}); }
 function paAt(m, i) { const sg = PA[pa.song]; if (i < 0 || i >= sg.notes.length) return false; const n = M(sg.notes[i]); return pa.strict ? m === n : samePc(m, n); }
 function paTarget(m) { return paAt(m, pa.i); }
 function paAnswer(m, piano) {
@@ -1995,17 +2038,25 @@ function paAnswer(m, piano) {
   const now = performance.now();
   // from the real piano: the last note ringing on is not a slip, and a missed repeated note is skipped
   if (piano && !paTarget(m) && paAt(m, pa.i - 1) && now - (pa.t || 0) < 1500) return;
-  if (piano && !paTarget(m) && paAt(m, pa.i + 1)) { if (!(pa.i > 0 && samePc(M(sg.notes[pa.i]), M(sg.notes[pa.i - 1])))) pa.miss++; pa.i++; }
+  if (piano && !paTarget(m) && paAt(m, pa.i + 1)) { if (!(pa.i > 0 && samePc(M(sg.notes[pa.i]), M(sg.notes[pa.i - 1])))) { pa.miss++; pa.combo = 0; } pa.i++; }
   if (paTarget(m)) {
-    pa.t = now; flash(m, 'ok', 300); pa.i++; pa.msg = ''; buzz.ok();
+    pa.t = now; flash(m, 'ok', 300); pa.i++; pa.msg = ''; buzz.ok(); pa.combo = (pa.combo || 0) + 1; pa.hit = pa.i - 1;
     if (pa.i >= sg.notes.length) {
       const clean = !pa.miss, xp = 10 + (clean ? 10 : 0), secs = Math.round((Date.now() - pa.t0) / 1000);
       state.paDone++; if (clean) state.paClean++; addXP(xp); fanfare();
-      pa.msg = `${sg.t} in ${secs} seconds with ${pa.miss} slip${pa.miss === 1 ? '' : 's'}. +${xp} XP`; fx.feedback(true, pa.miss ? 'Song complete!' : 'Clean run!', pa.msg, 2600);
+      pa.msg = `${sg.t} in ${secs} seconds with ${pa.miss} slip${pa.miss === 1 ? '' : 's'}. +${xp} XP`; fx.feedback(true, pa.miss ? 'Song complete!' : 'Full combo!', pa.msg, 2600);
       checkTrophies(); save(); renderHUD();
     }
-  } else { pa.miss++; flash(m, 'bad', 500); buzz.bad(); pa.msg = `That was ${nameOf(m).replace(/\d+$/, '')}. Look for the gold key.`; }
+  } else {
+    pa.miss++; pa.combo = 0; flash(m, 'bad', 500); buzz.bad(); pa.shake = true;
+    const want = M(sg.notes[pa.i]), n = nearBy(m, want);
+    if (n) flash(want, 'ans', 900);
+    pa.msg = n ? `Almost! One key to the ${n}: the gold key.` : `That was ${nameOf(m).replace(/\d+$/, '')}. Look for the gold key.`;
+    renderGame(); pa.shake = false; judgeMiss(kbKey(m), m, want); return;
+  }
   renderGame();
+  if (pa.hit === pa.i - 1) judgeHit(kbKey(m), pa.combo);
+  pa.hit = -1;
 }
 document.addEventListener('change', e => { if (e.target.id === 'pa-sel') { pa.song = +e.target.value; paReset(); renderGame(); } });
 
@@ -2225,7 +2276,31 @@ const fx = (() => {
   }
   new ResizeObserver(() => { const v = (location.hash.slice(1) || 'map'), a = $(`nav a[href="#${v}"]`) || $('nav a[aria-current=page]'); if (a) { lensAt = null; lens(a.getAttribute('href').slice(1), false); } }).observe($('nav'));
   const st = {inVT: false};
-  return Object.assign(st, {xp, count, pop, feedback, ask, celebrate, lens, motion});
+  // judgement clouds, like a rhythm game's "Great!" over the note: one at a time, they pop, float up and fade
+  let lastCloud = null;
+  function judge(anchor, kind, text, sub) {
+    if (!anchor || !anchor.isConnected) return;
+    const r = anchor.getBoundingClientRect(); if (!r.width) return;
+    if (lastCloud && lastCloud.isConnected) { const old = lastCloud; old.animate ? old.animate([{opacity: 1}, {opacity: 0}], {duration: 120, fill: 'forwards'}).onfinish = () => old.remove() : old.remove(); }
+    const c = document.createElement('div'); c.className = 'cloud ' + kind; c.setAttribute('aria-hidden', 'true');
+    c.textContent = text; if (sub) { const sm = document.createElement('small'); sm.textContent = sub; c.appendChild(sm); }
+    layer.appendChild(c); lastCloud = c;
+    const x = Math.round(r.left + r.width / 2), y = Math.round(r.top - 6), at = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+    if (!motion()) { setTimeout(() => c.remove(), 900); c.style.transform = at; return; }
+    const wob = kind === 'oops' ? [' rotate(-4deg)', ' rotate(3deg)'] : ['', ''];
+    c.animate([{transform: at + ' scale(.3)', opacity: 0}, {transform: at + ' scale(1.14)' + wob[0], opacity: 1, offset: .22}, {transform: at + ' scale(.97)' + wob[1], offset: .36}, {transform: at + ' scale(1)', opacity: 1, offset: .66}, {transform: at + ' translateY(-30px) scale(.96)', opacity: 0}],
+      {duration: kind === 'combo' ? 1350 : 1150, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards'}).onfinish = () => c.remove();
+    if (kind === 'combo') sparksAt(x, r.top + r.height / 2, r.width);
+  }
+  function sparksAt(cx, cy, w) {
+    const cols = ['#ffc531', '#3ccf74', '#1cb0f6', '#ff4d5a'];
+    for (let i = 0; i < 8; i++) {
+      const s = document.createElement('i'), a = i / 8 * Math.PI * 2 + Math.random() * .4, dist = w * .6 + 18 + Math.random() * 12;
+      s.className = 'spk'; s.style.background = cols[i % 4]; layer.appendChild(s);
+      s.animate([{transform: `translate(${cx}px,${cy}px) translate(-50%,-50%) scale(1)`, opacity: 1}, {transform: `translate(${cx + Math.cos(a) * dist}px,${cy + Math.sin(a) * dist}px) translate(-50%,-50%) scale(.2)`, opacity: 0}], {duration: 520 + Math.random() * 160, easing: 'cubic-bezier(.2,.8,.3,1)'}).onfinish = () => s.remove();
+    }
+  }
+  return Object.assign(st, {xp, count, pop, feedback, ask, celebrate, lens, motion, judge});
 })();
 
 /* ---------- views ---------- */
@@ -2303,7 +2378,46 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 .ckhead b{font:700 17px Fredoka,Nunito,sans-serif}
 .ckhead small{margin-left:auto;font-weight:800;color:var(--soft);font-variant-numeric:tabular-nums}
 .ckbox .pachips{margin:0}
+/* the live keyboard in Check my playing */
+.ckkb{position:relative;display:flex;height:68px;border-top:5px solid #1b1d33;border-radius:5px 5px 0 0;width:min(100%,calc(var(--n) * 34px));margin:12px auto 0}
+.ckkb i{display:block;font-style:normal}
+.ckkb .w{flex:1;display:flex;align-items:flex-end;justify-content:center;padding-bottom:9px;margin-left:-1.5px;background:var(--key);border:1.5px solid #b9c2d4;border-top-width:0;border-radius:0 0 7px 7px;box-shadow:inset 0 -5px 0 #dde3ee;font:700 13px/1 Fredoka,Nunito,sans-serif;color:var(--gold-ink)}
+.ckkb .w:first-child{margin-left:0}
+.ckkb .b{position:absolute;top:0;z-index:1;width:calc(100% / var(--n) * .58);height:58%;left:calc(100% / var(--n) * var(--x));transform:translateX(-50%);background:#1b1d33;border-radius:0 0 5px 5px;box-shadow:inset 0 -4px 0 #454b6b}
+.ckkb .t{background:var(--gold);box-shadow:inset 0 -5px 0 var(--gold-lip)}
+.ckkb .ok{animation:kOk 1s ease-out}
+.ckkb .near{animation:kNear 1s ease-out}
+.ckkb .bad{animation:kBad 1s ease-out}
+@keyframes kOk{0%,40%{background:var(--green);box-shadow:inset 0 -1px 0 var(--green-lip)}}
+@keyframes kNear{0%,40%{background:#ffad42;box-shadow:inset 0 -1px 0 #d98a1c}}
+@keyframes kBad{0%,40%{background:var(--red);box-shadow:inset 0 -1px 0 var(--red-lip)}}
+.cktrail{margin:9px 0 0;text-align:center;font:700 13px/1.6 Nunito,system-ui,sans-serif;color:var(--soft)}
+.cktrail span{display:inline-block;min-width:1.7em;margin-left:2px;padding:0 5px;border-radius:7px;font:600 14px/1.5 Fredoka,Nunito,sans-serif}
+.cktrail .ok{background:light-dark(#d4f4e1,#143f29);color:light-dark(#137a3e,#8ff0b6)}
+.cktrail .near{background:light-dark(#ffecc7,#4a3510);color:light-dark(#9a5a00,#ffd27a)}
+.cktrail .bad{background:light-dark(#ffdfe2,#4d1a20);color:light-dark(#c42634,#ff9aa3)}
+.cktrail span:last-child{animation:chipHit .4s var(--spring)}
+@media (prefers-reduced-motion:reduce){.cktrail span:last-child{animation:none}}
 .ckmsg{margin:8px 0 0}
+/* judgement clouds */
+.cloud{position:fixed;left:0;top:0;z-index:61;pointer-events:none;padding:7px 16px 8px;border-radius:999px;background:#fff;font:700 21px/1 Fredoka,Nunito,sans-serif;white-space:nowrap;text-align:center;box-shadow:0 8px 20px rgba(8,30,70,.22);isolation:isolate}
+.cloud::before,.cloud::after{content:"";position:absolute;z-index:-1;border-radius:50%;background:inherit}
+.cloud::before{width:28px;height:28px;left:14%;top:-11px}
+.cloud::after{width:36px;height:36px;right:12%;top:-15px}
+.cloud small{display:block;font:800 11px/1.25 Nunito,system-ui,sans-serif;margin-top:3px;letter-spacing:.01em}
+.cloud.nice{color:#1f9a52}
+.cloud.combo{color:#9a5a00;background:#fff1b8}
+.cloud.almost{color:#a85d00;background:#fff4dc}
+.cloud.oops{color:#c42634;background:#ffe6e8}
+/* the note chips answer too: a hit pops green, a miss shakes */
+.pachips span.hit{animation:chipHit .45s var(--spring)}
+.pachips span.shake{animation:askNo .42s ease-in-out}
+@keyframes chipHit{0%{transform:scale(.7)}60%{transform:scale(1.18)}100%{transform:none}}
+.combo{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--gold);color:var(--gold-ink);font:700 13px/1.4 Fredoka,Nunito,sans-serif;box-shadow:0 2px 0 var(--gold-lip);white-space:nowrap}
+.combo.bump{animation:comboBump .5s var(--spring)}
+@keyframes comboBump{0%{transform:scale(.6)}55%{transform:scale(1.22)}100%{transform:none}}
+.pacombo{text-align:center;margin:8px 0 0}
+@media (prefers-reduced-motion:reduce){.pachips span.hit,.pachips span.shake,.combo.bump{animation:none}}
 body:has(#sheet:not([hidden])) #fb,body:has(#sess:not([hidden])) #fb{z-index:35}
 /* the answer banner and a toast never sit on top of each other */
 body:has(#fb.in) #toasts{top:auto;bottom:calc(118px + env(safe-area-inset-bottom,0px))}
