@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Piano Quest">
 <meta name="description" content="A game that teaches jazz chords and video game music on piano.">
-<meta name="pq-version" content="v10">
+<meta name="pq-version" content="v11">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2287,9 +2287,11 @@ const fx = (() => {
     layer.appendChild(c); lastCloud = c;
     const x = Math.round(r.left + r.width / 2), y = Math.round(r.top - 6), at = `translate(${x}px,${y}px) translate(-50%,-100%)`;
     if (!motion()) { setTimeout(() => c.remove(), 900); c.style.transform = at; return; }
+    // timing per step (the whole effect runs linear): spring in, hold still to be read, then drift up and fade
     const wob = kind === 'oops' ? [' rotate(-4deg)', ' rotate(3deg)'] : ['', ''];
-    c.animate([{transform: at + ' scale(.3)', opacity: 0}, {transform: at + ' scale(1.14)' + wob[0], opacity: 1, offset: .22}, {transform: at + ' scale(.97)' + wob[1], offset: .36}, {transform: at + ' scale(1)', opacity: 1, offset: .66}, {transform: at + ' translateY(-30px) scale(.96)', opacity: 0}],
-      {duration: kind === 'combo' ? 1350 : 1150, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards'}).onfinish = () => c.remove();
+    c.animate([{transform: at + ' scale(.3)', opacity: 0, easing: 'cubic-bezier(.2,.8,.3,1)'}, {transform: at + ' scale(1.14)' + wob[0], opacity: 1, offset: .14, easing: 'ease-out'}, {transform: at + ' scale(.97)' + wob[1], offset: .24, easing: 'ease-in-out'}, {transform: at + ' scale(1)', offset: .34},
+      {transform: at + ' scale(1)', opacity: 1, offset: .7, easing: 'cubic-bezier(.5,0,.75,0)'}, {transform: at + ' translateY(-30px) scale(.96)', opacity: 0}],
+      {duration: kind === 'combo' ? 1450 : 1250, easing: 'linear', fill: 'forwards'}).onfinish = () => c.remove();
     if (kind === 'combo') sparksAt(x, r.top + r.height / 2, r.width);
   }
   function sparksAt(cx, cy, w) {
