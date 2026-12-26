@@ -17,7 +17,9 @@ const set = (p, id, v) => p.evaluate(([id, v]) => { const e = document.getElemen
   const big = t.dims.filter(([k, d]) => d[0] > 33 || d[1] > 30).map(x => x[0]);
   ok(['716', '249', '250', '382', '384'].every(k => big.includes(k)), 'Gen 8 art: Xerneas, Lugia, Ho-Oh, Kyogre, Rayquaza are larger than the old 33x30 icons (' + big.length + ' larger in all)');
   ok(await p.evaluate(() => [2789, 2793, 6885, 'm0', 'm6', 2067].every(k => SP8[k] && SP8S[k])), 'forms: Oricorio, Lycanroc Midnight, Minior cores, Alolan Rattata');
-  // fitted into their slots
+  // fitted into their slots. Off-screen result cards skip rendering (content-visibility:auto, v82), and newer Chromium (CI's 153)
+  // gives their icons no size at all, so measure every card as if it were on screen, like smoke31 does
+  await p.addStyleTag({ content: '#out .card{content-visibility:visible!important}' });
   const fit = sel => p.evaluate(sel => [...document.querySelectorAll(sel)].map(i => { const r = i.getBoundingClientRect(), cs = getComputedStyle(i), d = pngWH(i.getAttribute('src')),
     cw = r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), ch = r.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     const pc = getComputedStyle(i.parentElement);

@@ -1,16 +1,18 @@
-// Service worker of the offline / home-screen copy (v80): the page is network-first (a new version shows on the next open),
-// and the saved copy still opens offline. Serves a copy of docs/ over http://localhost: node tools/smoke40.js
+// Service worker of the offline / home-screen copy. v95: the page opens at once from the saved copy and is refreshed in the
+// background (a page change shows on the open after next; a release with a new sw.js offers “New version ready”), and the saved copy
+// opens offline. (v80-v94 were network-first.) Serves a copy of docs/ over http://localhost: node tools/smoke40.js
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
 let fails = 0; const ok = (c, m) => { console.log(c ? 'OK  ' : 'FAIL', m); fails += !c; };
 const SRC = path.resolve(__dirname, '../docs'), DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rngsw-'));
 for (const f of fs.readdirSync(SRC)) { const src = path.join(SRC, f); if (fs.statSync(src).isFile()) fs.copyFileSync(src, path.join(DIR, f)); } // v92: skip docs/piano-quest (another app)
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
-let down = false;
+let down = false, slow = false;
 const srv = http.createServer((q, s) => {
   if (down) { q.socket.destroy(); return; } // like being offline: the request fails
   let f = decodeURIComponent(q.url.split('?')[0]); if (f.endsWith('/')) f += 'index.html';
   const p = path.join(DIR, f); if (!p.startsWith(DIR) || !fs.existsSync(p)) { s.writeHead(404); s.end(); return; }
-  s.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream', 'Cache-Control': 'max-age=600' }); s.end(fs.readFileSync(p));
+  const send = () => { s.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream', 'Cache-Control': 'max-age=600' }); s.end(fs.readFileSync(p)); };
+  if (slow && p.endsWith('.html')) setTimeout(send, 3000); else send(); // slow: a weak connection
 });
 (async () => {
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const URL = 'http://127.0.0.1:' + srv.address().port + '/';
@@ -20,10 +22,16 @@ const srv = http.createServer((q, s) => {
   await p.goto(URL); await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForTimeout(500);
   const v0 = await ver();
   ok(await p.evaluate(() => !!navigator.serviceWorker.controller) && /^v\d+$/.test(v0), 'service worker installed and controls the page (' + v0 + ')');
-  // a new version on the server shows on the very next open (it used to need two)
+  // a weak connection: the saved copy opens at once instead of waiting for the page to download
+  slow = true; await p.reload({ waitUntil: 'domcontentloaded' });
+  const dcl = await p.evaluate(() => Math.round(performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd)); slow = false;
+  ok(dcl < 1500, 'opens in ' + dcl + ' ms while the server takes 3 s (saved copy)');
+  await p.waitForTimeout(3500);
+  // a page change without a new sw.js: the saved copy opens, the background refresh brings the new page on the open after
   fs.writeFileSync(path.join(DIR, 'index.html'), fs.readFileSync(path.join(DIR, 'index.html'), 'utf8').replace('content="' + v0 + '"', 'content="' + v0 + '-new"'));
-  await p.reload(); await p.waitForTimeout(500);
-  ok(await ver() === v0 + '-new', 'new version shown on the next open: ' + await ver());
+  await p.reload(); await p.waitForTimeout(600); const n1 = await ver();
+  await p.reload(); await p.waitForTimeout(600); const n2 = await ver();
+  ok(n1 === v0 && n2 === v0 + '-new', 'page change: the saved copy at once (' + n1 + '), the refreshed page on the open after (' + n2 + ')');
   // offline: the saved copy (the last one fetched) still opens
   down = true; await p.reload(); await p.waitForTimeout(800);
   ok(await ver() === v0 + '-new' && await p.evaluate(() => !!document.getElementById('go')), 'offline: the saved copy opens (' + await ver() + ')');
