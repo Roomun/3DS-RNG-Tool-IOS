@@ -11,10 +11,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Piano Quest">
 <meta name="description" content="A game that teaches jazz chords and video game music on piano.">
-<meta name="pq-version" content="v14">
+<meta name="pq-version" content="v15">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE occasion: a cheerful handheld adventure that happens to teach jazz piano
@@ -526,21 +527,27 @@ var SongLab = (function () {
   }
   const hann = n => { const w = new Float64Array(n); for (let i = 0; i < n; i++) w[i] = .5 - .5 * Math.cos(2 * Math.PI * i / n); return w; };
   // magnitude spectra frame by frame; cb(frame, mag) with mag normalised so a full-scale sine is ~1
+  // two frames go through one complex FFT (one as the real part, one as the imaginary part) and are separated
+  // afterwards: A[k] = (Z[k] + conj Z[n-k]) / 2, B[k] = (Z[k] - conj Z[n-k]) / 2i. Half the FFTs.
   function stft(x, n, hop, cb) {
-    const f = fftOf(n), w = hann(n), re = new Float64Array(n), im = new Float64Array(n), mag = new Float64Array(n / 2 + 1);
-    const frames = Math.max(1, Math.floor((x.length - n) / hop) + 1), g = 4 / n;
-    for (let t = 0; t < frames; t++) {
-      const o = t * hop;
-      for (let i = 0; i < n; i++) { re[i] = (x[o + i] || 0) * w[i]; im[i] = 0; }
+    const f = fftOf(n), w = hann(n), re = new Float64Array(n), im = new Float64Array(n), ma = new Float64Array(n / 2 + 1), mb = new Float64Array(n / 2 + 1);
+    const frames = Math.max(1, Math.floor((x.length - n) / hop) + 1), g = 2 / n, L = x.length;
+    for (let t = 0; t < frames; t += 2) {
+      const oa = t * hop, ob = oa + hop, two = t + 1 < frames;
+      for (let i = 0; i < n; i++) { const ia = oa + i, ib = ob + i; re[i] = (ia < L ? x[ia] : 0) * w[i]; im[i] = two && ib < L ? x[ib] * w[i] : 0; }
       f(re, im);
-      for (let k = 0; k <= n / 2; k++) mag[k] = Math.hypot(re[k], im[k]) * g;
-      cb(t, mag);
+      for (let k = 0; k <= n / 2; k++) {
+        const j = (n - k) & (n - 1), zr = re[k], zi = im[k], cr = re[j], ci = im[j];
+        const ar = zr + cr, ai = zi - ci, br = zi + ci, bi = cr - zr;
+        ma[k] = Math.sqrt(ar * ar + ai * ai) * g; mb[k] = Math.sqrt(br * br + bi * bi) * g;
+      }
+      cb(t, ma); if (two) cb(t + 1, mb);
     }
     return frames;
   }
   function decimate(x, q) {
     // windowed-sinc low-pass then keep every q-th sample
-    const taps = 64 * q + 1, h = new Float64Array(taps), fc = .45 / q, mid = (taps - 1) / 2; let s = 0;
+    const taps = 24 * q + 1, h = new Float64Array(taps), fc = .45 / q, mid = (taps - 1) / 2; let s = 0;
     for (let i = 0; i < taps; i++) { const t = i - mid; h[i] = (t === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * t) / (Math.PI * t)) * (.42 - .5 * Math.cos(2 * Math.PI * i / (taps - 1)) + .08 * Math.cos(4 * Math.PI * i / (taps - 1))); s += h[i]; }
     for (let i = 0; i < taps; i++) h[i] /= s;
     const out = new Float32Array(Math.floor(x.length / q));
@@ -548,6 +555,8 @@ var SongLab = (function () {
     return out;
   }
   const hz2m = f => 69 + 12 * Math.log2(f / 440);
+  const L2H = [0, 0, 1, 1.584962500721156, 2, 2.321928094887362, 2.584962500721156, 2.807354922057604, 3].map(v => 12 * v);
+  const COS2 = new Float64Array(1025); for (let i = 0; i <= 1024; i++) { const c = Math.cos((i / 512 - 1) * Math.PI / 2); COS2[i] = c * c; }
   const m2hz = m => 440 * Math.pow(2, (m - 69) / 12);
   function median(a) { const b = Array.from(a).sort((p, q) => p - q); return b.length ? b[b.length >> 1] : 0; }
   function cosSim(a, b) { let d = 0, x = 0, y = 0; for (let i = 0; i < a.length; i++) { d += a[i] * b[i]; x += a[i] * a[i]; y += b[i] * b[i]; } return x && y ? d / Math.sqrt(x * y) : 0; }
@@ -589,10 +598,11 @@ var SongLab = (function () {
       for (let i = 0; i < np; i++) {
         const f = pf[i], w0 = pa[i] / (1 + Math.pow(170 / f, 2));
         if (f > 100 && f < 2000) { const m = hz2m(f), fr = m - Math.round(m); tunS += pa[i] * Math.sin(2 * Math.PI * fr); tunC += pa[i] * Math.cos(2 * Math.PI * fr); }
+        const mf = hz2m(f);
         for (let h = 1, g = 1; h <= HARM; h++, g *= ALPHA) {
-          const m = hz2m(f / h); if (m < PMIN - .5) break; if (m > PMAX + .5) continue;
-          const c = (m - PMIN) / RES, b0 = Math.max(0, Math.ceil(c - 5)), b1 = Math.min(NB - 1, Math.floor(c + 5));
-          for (let b = b0; b <= b1; b++) { const d = (b - c) / 5, cw = Math.cos(d * Math.PI / 2); sal[b] += w0 * g * cw * cw; }
+          const m = mf - L2H[h]; if (m < PMIN - .5) break; if (m > PMAX + .5) continue;
+          const c = (m - PMIN) / RES, b0 = Math.max(0, Math.ceil(c - 5)), b1 = Math.min(NB - 1, Math.floor(c + 5)), wg = w0 * g;
+          for (let b = b0; b <= b1; b++) sal[b] += wg * COS2[Math.round(((b - c) / 5 + 1) * 512)];
         }
       }
       // keep the strongest few pitch candidates
@@ -1240,14 +1250,15 @@ function drawMap() {
     const isCur = p.k === cur && !done, top = p.k[0] === 'w' ? r : s * 1.6;
     g += `<g data-k="${p.k}" role="button" tabindex="0" aria-label="${label}, ${done ? 'cleared' : open ? 'open' : 'locked'}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})">${isCur ? `<circle class="ring" r="${r + 6}" fill="none" stroke="#fff" stroke-width="4"/>` : ''}${isSel && !isCur ? `<circle r="${r + 7}" cy="2" fill="none" stroke="#fff" stroke-width="3.5"/>` : ''}<g class="nb">${inner}</g>${isCur ? `<g transform="translate(0 ${-(top + 30)})"><g class="bub"><rect x="-30" y="-15" width="60" height="27" rx="11" fill="#fff"/><path d="M-7 11.5 0 18l7-6.5z" fill="#fff"/><text class="st" y="4">${p.k[0] === 'w' ? 'Start' : 'Fight'}</text></g></g>` : ''}<circle r="${r + 12}" fill="transparent"/></g>`;
   });
-  map.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="false">${g}</svg>`;
+  const svg = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="false">${g}</svg>`;
+  if (svg !== drawMap.last || !map.firstElementChild) { map.innerHTML = svg; drawMap.last = svg; }
   mapPts = pts; mapR = r; if (npK) placePop();
 }
 function pick(el, kbd) {
   if (!el) return; const k = el.dataset.k;
   if (npK === k) { popClose(); return; }
   sel = k; drawMap(); renderDetail();
-  const nb = map.querySelector(`[data-k="${k}"] .nb`); if (nb) nb.classList.add('tap');
+  const nb = map.querySelector(`[data-k="${k}"] .nb`); if (nb) { nb.classList.remove('tap'); nb.getBoundingClientRect(); nb.classList.add('tap'); } // restart the press, the map may not have been redrawn
   if (typeof vib === 'function') vib(10);
   if (innerWidth >= 900 && typeof riseIn === 'function') riseIn($('#detail').children, 0);
   popFor(k, kbd);
@@ -1864,7 +1875,7 @@ function openSheet(o) {
   const snd = eventsFor(g).length > 0; $('#sh-play').hidden = !snd; $('#sh-pctl').hidden = !snd; shO.hands = 'both'; $('#sh-hands').hidden = !handsOf(g); paintPctl(); stopPlay();
   updDone();
   $('.panel').scrollTop = 0;
-  $('#sheet').hidden = false; document.body.style.overflow = 'hidden'; $('#sh-x').focus({preventScroll: true});
+  $('#sheet').hidden = false; document.body.style.overflow = 'hidden'; requestAnimationFrame(() => { if (!$('#sheet').hidden) $('#sh-x').focus({preventScroll: true}); });
 }
 function updDone() {
   const o = shOpen, b = $('#sh-done'); if (!o) return;
@@ -2124,7 +2135,7 @@ function openSession() {
   ctx(); renderPractice();
   const ps = state.practice.steps, first = ps.findIndex(x => !x);
   Object.assign(ss, {i: first < 0 ? 0 : first, xp0: state.xp, from: document.activeElement});
-  setStepClock(); $('#sess').hidden = false; document.body.style.overflow = 'hidden'; renderSession(); $('#ss-x').focus();
+  setStepClock(); $('#sess').hidden = false; document.body.style.overflow = 'hidden'; renderSession(); requestAnimationFrame(() => { if (!$('#sess').hidden) $('#ss-x').focus({preventScroll: true}); });
 }
 function closeSession() { ckStop(); stopSessClock(); stopPlay(); if (metro.on) metroStop(); $('#sess').hidden = true; document.body.style.overflow = ''; renderAll(); if (ss.from && document.contains(ss.from)) ss.from.focus(); }
 function setStepClock() { stopSessClock(); ss.left = ss.i < 5 ? ROUTINE[ss.i][1] * 60 : 0; }
@@ -2172,15 +2183,23 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sess').hidden 
 
 /* ---------- listening: microphone + MIDI ---------- */
 const LI = {on: false, test: false, src: 'none', stream: null, node: null, an: null, td: null, fd: null, id: null, stable: {m: null, n: 0}, last: {m: null, t: 0}, env: 0, silent: 0, attack: false, chordN: 0, midi: null, midiCount: 0, held: new Set(), hint: 0};
+// YIN pitch detection. Same result as computing the whole difference curve, but it stops as soon as the first
+// dip under the threshold has reached its bottom (high notes need only a short stretch) and reuses its buffer.
+const YD = {d: null};
 function yin(b, sr) {
-  const half = b.length >> 1, d = new Float32Array(half);
-  for (let tau = 1; tau < half; tau++) { let sum = 0; for (let i = 0; i < half; i++) { const x = b[i] - b[i + tau]; sum += x * x; } d[tau] = sum; }
-  d[0] = 1; let run = 0;
-  for (let tau = 1; tau < half; tau++) { run += d[tau]; d[tau] = run ? d[tau] * tau / run : 1; }
-  const minT = Math.max(2, Math.floor(sr / 1500)), maxT = Math.min(half - 2, Math.floor(sr / 55));
-  let tau = -1;
-  for (let t = minT; t < maxT; t++) { if (d[t] < .15) { while (t + 1 < maxT && d[t + 1] < d[t]) t++; tau = t; break; } }
-  if (tau < 0) { let best = minT; for (let t = minT; t < maxT; t++) if (d[t] < d[best]) best = t; if (d[best] < .3) tau = best; else return null; }
+  const half = b.length >> 1, minT = Math.max(2, Math.floor(sr / 1500)), maxT = Math.min(half - 2, Math.floor(sr / 55));
+  const d = YD.d && YD.d.length === half ? YD.d : (YD.d = new Float32Array(half));
+  let run = 0, tau = -1, best = -1, bestV = Infinity, last = 0;
+  d[0] = 1;
+  for (let t = 1; t <= maxT + 1; t++) {
+    let sum = 0; for (let i = 0; i < half; i++) { const x = b[i] - b[i + t]; sum += x * x; }
+    run += sum; const v = run ? sum * t / run : 1; d[t] = v; last = t;
+    if (t >= maxT) { if (tau >= 0) break; continue; }
+    if (tau >= 0) { if (v < d[tau]) tau = t; else break; }        // follow the dip down to its bottom
+    else if (t >= minT) { if (v < .15) tau = t; if (v < bestV) { bestV = v; best = t; } }
+  }
+  if (tau < 0) { if (best >= 0 && bestV < .3) tau = best; else return null; }
+  if (tau + 1 > last) return sr / tau;
   const x0 = d[tau - 1], x1 = d[tau], x2 = d[tau + 1], den = x0 + x2 - 2 * x1;
   return sr / (tau + (den ? (x0 - x2) / (2 * den) : 0));
 }
@@ -2391,8 +2410,10 @@ function frame() {
   if ((rms > LI.env * 1.5 && rms > gate * 1.6) || (hfJump && rms > gate * 1.2)) { LI.attack = true; LI.stable = {m: null, n: 0}; }
   LI.env = LI.env * .6 + rms * .4; LI.silent = 0;
   const f = yin(w, A.sampleRate), m = f ? toMidi(f) : null;
-  an.getFloatFrequencyData(LI.fd);
-  const poly = polyNotes(LI.fd, A.sampleRate, an.fftSize);
+  // chords (several notes at once) only matter in chord exercises, the Games tab and the mic test
+  const needPoly = LI.test || (ck.on ? ck.kind === 'chords' : curView === 'games');
+  let poly = [];
+  if (needPoly) { an.getFloatFrequencyData(LI.fd); poly = polyNotes(LI.fd, A.sampleRate, an.fftSize); }
   if (m != null && m >= 36 && m <= 96) { if (LI.stable.m === m) LI.stable.n++; else LI.stable = {m, n: 1}; }
   if (LI.stable.n >= (LI.attack ? 2 : 3)) { const t = performance.now(); if (LI.stable.m !== LI.last.m || (LI.attack && t - LI.last.t > 200)) { LI.last = {m: LI.stable.m, t}; LI.attack = false; heardNote(LI.stable.m); } }
   heardNotes(poly.length ? poly : (m != null ? [m] : []));
@@ -2726,7 +2747,10 @@ const fx = (() => {
   // (transform origin = its bottom centre), holds still to be read, then floats up and fades.
   // Two layers: the outer one only moves up and fades, the inner bubble only scales, so the motions never fight.
   let lastCloud = null;
-  function judge(anchor, kind, text, sub) {
+  // measured in the next frame, when the page is laid out anyway: measuring right after a note redrew the
+  // check box would force an extra layout in the middle of the note
+  function judge(anchor, kind, text, sub) { if (anchor && anchor.isConnected) requestAnimationFrame(() => judgeNow(anchor, kind, text, sub)); }
+  function judgeNow(anchor, kind, text, sub) {
     if (!anchor || !anchor.isConnected) return;
     const r = anchor.getBoundingClientRect(); if (!r.width) return;
     if (lastCloud && lastCloud.isConnected) retire(lastCloud);
