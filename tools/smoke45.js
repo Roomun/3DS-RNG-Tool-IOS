@@ -20,7 +20,10 @@ const set = (p, id, v) => p.evaluate(([id, v]) => { const e = document.getElemen
   // fitted into their slots
   const fit = sel => p.evaluate(sel => [...document.querySelectorAll(sel)].map(i => { const r = i.getBoundingClientRect(), cs = getComputedStyle(i), d = pngWH(i.getAttribute('src')),
     cw = r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), ch = r.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    return { w: Math.round(r.width), h: Math.round(r.height), k: cw / d[0], k2: ch / d[1], pb: cs.paddingBottom, pl: parseFloat(cs.paddingLeft), pr: parseFloat(cs.paddingRight) }; }), sel);
+    const pc = getComputedStyle(i.parentElement);
+    return { w: Math.round(r.width), h: Math.round(r.height), k: cw / d[0], k2: ch / d[1], pb: cs.paddingBottom, pl: parseFloat(cs.paddingLeft), pr: parseFloat(cs.paddingRight),
+      rw: +r.width.toFixed(2), rh: +r.height.toFixed(2), sw: i.style.width, sh: i.style.height, png: d.join('x'), par: i.parentElement.className + ' ' + pc.display + ' ' + Math.round(i.parentElement.getBoundingClientRect().width), fl: cs.flex, mw: cs.maxWidth, src: (i.getAttribute('src') || '').slice(0, 30) }; }), sel);
+  const why = (f, good) => { const bad = f.filter(x => !good(x)); return bad.length ? ' | ' + bad.length + ' off, e.g. ' + JSON.stringify(bad.slice(0, 2)) + ' ua ' + p.context().browser().version() : ''; };
   await set(p, 'game', '7'); await set(p, 'kind', 'wild'); await set(p, 'seed', '1A2B3C4D');
   await p.evaluate(() => { const a = document.getElementById('warea'); a.value = [...a.options].map(o => o.value).find(v => v); a.dispatchEvent(new Event('change', { bubbles: true })); setStep(3, true); });
   await p.waitForTimeout(300);
@@ -28,10 +31,10 @@ const set = (p, id, v) => p.evaluate(([id, v]) => { const e = document.getElemen
   ok(f.length === 10 && f.every(x => x.w === 50 && x.h === 45 && x.k <= 2.001 && Math.abs(x.k - x.k2) < 0.01 && x.pb === '0px' && Math.abs(x.pl - x.pr) < 0.01), 'slot list: 10 icons, each in its 50x45 slot, ≤ 2x, even scale, bottom-centred');
   await p.evaluate(() => run()); await p.waitForTimeout(1200); await p.evaluate(() => setStep(4, true)); await p.waitForTimeout(600);
   f = await fit('#out .card img.spr');
-  ok(f.length > 10 && f.every(x => x.w === 66 && x.h === 60 && x.k <= 2.001 && x.pb === '0px'), 'result cards: icons in their 66x60 slot at ≤ 2x, bottom-aligned (' + f.length + ')');
+  { const good = x => x.w === 66 && x.h === 60 && x.k <= 2.001 && x.pb === '0px'; ok(f.length > 10 && f.every(good), 'result cards: icons in their 66x60 slot at ≤ 2x, bottom-aligned (' + f.length + ')' + why(f, good)); }
   await set(p, 'game', '6'); await set(p, 'kind', 'stat'); await set(p, 'seed', '1A2B3C4D'); await p.evaluate(() => run()); await p.waitForTimeout(1200);
   f = await fit('#out .card img.spr');
-  ok(f.length && f.every(x => x.w === 66 && x.h === 60 && x.k < 2 && x.k > 1), 'a big Gen 8 icon (Xerneas) shrinks to fit its slot (' + (f[0] && f[0].k.toFixed(2)) + 'x)');
+  { const good = x => x.w === 66 && x.h === 60 && x.k < 2 && x.k > 1; ok(f.length && f.every(good), 'a big Gen 8 icon (Xerneas) shrinks to fit its slot (' + (f[0] && f[0].k.toFixed(2)) + 'x)' + why(f, good)); }
   await p.evaluate(() => setStep(1, true)); await p.waitForTimeout(300);
   f = await fit('#cards .kc img');
   ok(f.length >= 5 && f.every(x => x.k <= 1.001), 'target cards: icons at most 1x, as before');
