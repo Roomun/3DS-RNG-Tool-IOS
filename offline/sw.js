@@ -1,4 +1,4 @@
-const C="rng-v92";const F=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png"];
+const C="rng-v93";const F=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting()))});
 // v92: the site (roomun.github.io) also hosts Piano Quest in docs/piano-quest/, which shares this origin's caches:
 // only delete this app's own old caches, and leave that app's requests to its own service worker.
